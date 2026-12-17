@@ -325,3 +325,121 @@ ul { list-style: none; }
 [data-project='AI Climate Institute'] .info-figure img { width: min(400px, 40vw); }
 [data-project="CCAI's Data Gaps"] .info-figure img { width: min(672px, 40vw); }
 [data-project='Academic Research'] .info-figure img { width: min(400px, 40vw); }
+
+/* --- Intro controls: loading line, skip, nav --- */
+
+#loading {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 20;
+  font-size: var(--close-size);
+  font-weight: 700;
+  letter-spacing: 2px;
+  pointer-events: none;
+}
+#loading::after {
+  content: '\2588';
+  margin-left: 0.2em;
+  animation: cur-blink 0.8s step-end infinite;
+}
+
+#skip-intro {
+  position: fixed;
+  right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom);
+  z-index: 20;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 12px 20px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: var(--close-size);
+  font-weight: 700;
+  letter-spacing: 2px;
+  cursor: pointer;
+}
+#skip-intro:hover { text-shadow: 0 0 12px rgba(255, 255, 255, 0.5); }
+#skip-intro:focus-visible,
+#nav button:focus-visible { outline: 1px solid #fff; outline-offset: 4px; }
+
+/* Desktop: the menu row (and replay) is not shown to mouse users; it appears
+   while a keyboard user has focus inside it. Its real styling is Tasks 4-5. */
+#nav {
+  position: fixed;
+  left: calc(5vw + env(safe-area-inset-left));
+  bottom: calc(10dvh + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  gap: 16px;
+}
+#nav button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: var(--close-size);
+  font-weight: 700;
+  letter-spacing: 2px;
+  cursor: pointer;
+}
+#nav:not(:focus-within) {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Intro skipped at startup: scene and title fade in. */
+.is-fading-in canvas,
+.is-fading-in .label-layer,
+.is-fading-in .title-line { animation: fade-in 0.6s ease-out both; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* --- Plain page fallback ---
+   .no-js: JavaScript off (class removed by an inline script in <head>).
+   .no-webgl: no WebGL context or the building data failed to load (main.js).
+   All content is shown stacked as a normal scrolling page on black. */
+
+:is(.no-js, .no-webgl),
+:is(.no-js, .no-webgl) body { height: auto; overflow: auto; }
+:is(.no-js, .no-webgl) body {
+  padding: calc(5vw + env(safe-area-inset-top)) calc(5vw + env(safe-area-inset-right))
+    calc(5vw + env(safe-area-inset-bottom)) calc(5vw + env(safe-area-inset-left));
+}
+:is(.no-js, .no-webgl) :is(canvas, .label-layer, #loading, #skip-intro, #nav, #year-readout, .close-btn) {
+  display: none;
+}
+:is(.no-js, .no-webgl) :is(header, .title-line, #subtitle, .side-panel, .panel-inner, #info-panel,
+  .info-card, .info-scroll, .info-figure, #project-bar, #project-bar h2) {
+  position: static;
+  inset: auto;
+  transform: none;
+  width: auto;
+  height: auto;
+  max-width: 48rem;
+  min-height: 0;
+  margin: 0 0 1.5em;
+  padding: 0;
+  overflow: visible;
+  text-align: left;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  -webkit-mask-image: none;
+  mask-image: none;
+  animation: none;
+}
+:is(.no-js, .no-webgl) .typed:not(.is-typing):not(.is-typed) { visibility: visible; }
+:is(.no-js, .no-webgl) :is(.panel-body, .info-body) { opacity: 1; }
+:is(.no-js, .no-webgl) :is([data-sub], #info-panel article) { display: block; }
+:is(.no-js, .no-webgl) :is(.side-panel h2, .info-card h2) { white-space: normal; overflow: visible; }
+:is(.no-js, .no-webgl) .grid-panel h2 { text-align: left; }
+:is(.no-js, .no-webgl) .reveal-figure img { clip-path: none; max-width: 100%; }
+:is(.no-js, .no-webgl) .info-figure { margin-top: 1em; }

@@ -101,6 +101,7 @@ function addGlow(group, geom, pos, color, scaleFactor = 1, inflationOffsets = nu
 
 export async function loadBuildings() {
   const response = await fetch('/footprints_centered.geojson')
+  if (!response.ok) throw new Error(`footprints request failed: HTTP ${response.status}`)
   const data = await response.json()
 
   const features = data.features.filter(f => f.geometry.type === 'Polygon')

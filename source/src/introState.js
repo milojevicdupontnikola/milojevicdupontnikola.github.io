@@ -8,3 +8,7 @@ export function shouldSkipIntro({ storage, reducedMotion }) {
 export function markIntroSeen(storage) {
   try { storage.setItem(KEY, '1') } catch { /* storage unavailable */ }
 }
+
+export function clearIntroSeen(storage) {
+  try { storage.removeItem(KEY) } catch { /* storage unavailable */ }
+}

@@ -1,31 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nikola Milojevic-Dupont</title>
   <link rel="stylesheet" href="/src/style.css" />
-  <noscript>
-    <style>
-      /* No JavaScript: show all content as a plain scrollable page. */
-      html, body { height: auto !important; overflow: auto !important; }
-      body { padding: 5vw !important; }
-      header, #subtitle, .title-line, .side-panel, .panel-inner, #info-panel, .info-card, .info-scroll,
-      .info-figure, #project-bar, #project-bar h2 {
-        position: static !important; transform: none !important; width: auto !important; height: auto !important;
-        max-width: 48rem; padding: 0 !important; margin: 0 0 1.5em !important; overflow: visible !important;
-        text-align: left !important; pointer-events: auto !important;
-        -webkit-mask-image: none !important; mask-image: none !important;
-      }
-      h2 { white-space: normal !important; }
-      .typed, [data-sub], .side-panel, .panel-body, .side-panel h2, #info-panel, #info-panel article,
-      .info-body, .info-figure, #project-bar, #project-bar h2, #subtitle {
-        display: block !important; opacity: 1 !important; visibility: visible !important;
-      }
-      .reveal-figure img { clip-path: none !important; }
-      .close-btn { display: none !important; }
-    </style>
-  </noscript>
+  <!-- Without JavaScript `no-js` stays and style.css shows the plain scrolling page. -->
+  <script>document.documentElement.classList.remove('no-js')</script>
 </head>
 <body>
   <header>
@@ -207,9 +188,9 @@
     </section>
   </main>
 
-  <p id="loading" hidden>loading</p>
+  <p id="loading">loading</p>
   <div id="year-readout" hidden></div>
-  <button type="button" id="skip-intro" hidden>skip</button>
+  <button type="button" id="skip-intro" hidden>[ skip ]</button>
 
   <script type="module" src="/src/main.js"></script>
 </body>

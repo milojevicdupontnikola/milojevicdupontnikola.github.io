@@ -6,6 +6,10 @@ import { vertexShader, fragmentShader } from './waveShader.js'
 import { pixelReveal } from './pixelReveal.js'
 import { typeInto } from './typewriter.js'
 import { createPanel } from './panels.js'
+import { shouldSkipIntro, markIntroSeen, clearIntroSeen } from './introState.js'
+
+// Reading `window.sessionStorage` itself can throw (blocked storage).
+const introStorage = (() => { try { return window.sessionStorage } catch { return null } })()
 
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0x000000)
@@ -14,7 +18,23 @@ const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerH
 camera.position.set(0, 280, 540)
 camera.lookAt(0, 0, 0)
 
-const renderer = new THREE.WebGLRenderer({ antialias: true })
+// WebGL context and building data. If either fails (no WebGL, fetch rejected,
+// non-OK response), `no-webgl` on <html> turns the page into the plain
+// scrolling version of the content (style.css) and the module stops here.
+const loadingEl = document.getElementById('loading')
+let loaded
+try {
+  const renderer = new THREE.WebGLRenderer({ antialias: true })
+  loaded = { renderer, ...await loadBuildings() }
+} catch (err) {
+  console.error('3D scene unavailable, showing plain page:', err)
+  document.documentElement.classList.add('no-webgl')
+  loadingEl.remove()
+  await new Promise(() => {}) // never resolves: nothing below runs
+}
+loadingEl.remove()
+const { renderer, group, glowTargets, allBuildings, projectExtras } = loaded
+
 renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 document.body.appendChild(renderer.domElement)
@@ -57,7 +77,6 @@ function phaseEnd(i) { return PHASE.start[i] + PHASE.dur[i] }
 const container = new THREE.Group()
 scene.add(container)
 
-const { group, glowTargets, allBuildings, projectExtras } = await loadBuildings()
 container.add(group)
 
 const labels = []
@@ -89,15 +108,19 @@ let titleStarted = false
 let titleComplete = false
 let titleEndTime = 0
 
+// Stop functions for everything the intro has running (typewriters, the wave
+// tween); finishIntro() calls them all so nothing keeps changing afterwards.
+const introStoppers = []
+
 function runTitleWriter() {
   titleStarted = true
-  typeInto(titleTop, {
+  introStoppers.push(typeInto(titleTop, {
     msPerChar: 30,
-    onDone: () => typeInto(titleBottom, {
+    onDone: () => introStoppers.push(typeInto(titleBottom, {
       msPerChar: 25,
       onDone: () => { titleComplete = true },
-    }),
-  })
+    })),
+  }))
 }
 
 // animation state machine
@@ -114,10 +137,10 @@ function startSubtitle(idx) {
   subTypingDone = false
   subtitleLines.forEach((p, i) => p.classList.toggle('is-current', i === idx))
   subtitleEl.classList.add('is-visible')
-  typeInto(subtitleLines[idx], {
+  introStoppers.push(typeInto(subtitleLines[idx], {
     msPerChar: 30,
     onDone: () => { subTypingDone = true },
-  })
+  }))
 }
 
 function startWaveTransition() {
@@ -148,7 +171,7 @@ function startWaveTransition() {
   overlayQuad.material.uniforms.uTexture1Size.value.set(targetA.width, targetA.height)
   overlayQuad.material.uniforms.uTexture2Size.value.set(targetB.width, targetB.height)
   overlayQuad.material.uniforms.uProgress.value = 0
-  gsap.to(overlayQuad.material.uniforms.uProgress, {
+  const tween = gsap.to(overlayQuad.material.uniforms.uProgress, {
     value: 1,
     duration: 1.8,
     ease: 'power4.in',
@@ -156,7 +179,66 @@ function startWaveTransition() {
       overlayDone = true
     },
   })
+  introStoppers.push(() => tween.kill())
 }
+
+// The finished intro state, reached by the intro running to its end, by the
+// skip button / Esc, or directly at startup (seen this session, reduced motion).
+// Idempotent. Every per-frame intro branch in animate() is gated on
+// `introFinished`, and all running typewriters and the wave tween are stopped.
+let introFinished = false
+const skipBtn = document.getElementById('skip-intro')
+const navEl = document.getElementById('nav')
+const replayBtn = document.getElementById('replay-intro')
+
+function finishIntro() {
+  if (introFinished) return
+  introFinished = true
+  for (const stop of introStoppers) stop()
+  introStoppers.length = 0
+
+  overlayActive = false
+  overlayDone = false
+  if (allBuildings.length > 0) allBuildings[0].line.material.opacity = 1 // shared edge material
+  for (const b of allBuildings) {
+    b.material.color.copy(b.baseColor)
+    b.mesh.scale.z = 1
+    b.line.scale.z = 1
+  }
+  for (const target of glowTargets) {
+    target.material.color.copy(target.highlightColor)
+    for (const g of target.glows) {
+      g.mesh.visible = true
+      g.mesh.scale.set(1, 1, 1)
+      g.material.opacity = g.baseOpacity
+    }
+  }
+
+  for (const el of [titleTop, titleBottom]) {
+    el.classList.remove('is-typing')
+    el.classList.add('is-typed')
+  }
+  subtitleEl.classList.remove('is-visible')
+  titleStarted = true
+  titleComplete = true
+
+  st = 9
+  animDone = true
+  setLabelsVisible(true)
+  navEl.hidden = false
+  replayBtn.hidden = false
+  skipBtn.hidden = true
+  markIntroSeen(introStorage)
+}
+
+skipBtn.addEventListener('click', finishIntro)
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !introFinished) finishIntro()
+})
+replayBtn.addEventListener('click', () => {
+  clearIntroSeen(introStorage)
+  location.reload()
+})
 
 // --- Side panels (About, Contact, Skills, Topics) ---
 
@@ -527,6 +609,15 @@ renderer.domElement.addEventListener('click', () => {
 
 const clock = new THREE.Clock()
 
+// Seen this session or reduced motion: start in the finished state, fading in.
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+if (shouldSkipIntro({ storage: introStorage, reducedMotion })) {
+  finishIntro()
+  document.documentElement.classList.add('is-fading-in')
+} else {
+  skipBtn.hidden = false
+}
+
 function progress(elapsed, phaseIdx) {
   return Math.min(1, Math.max(0, (elapsed - PHASE.start[phaseIdx]) / PHASE.dur[phaseIdx]))
 }
@@ -535,16 +626,18 @@ function animate() {
   requestAnimationFrame(animate)
   const elapsed = clock.getElapsedTime()
 
-  // edges fade in (fixed time)
-  if (elapsed >= PHASE.start[PHASES.EDGES] && elapsed < phaseEnd(PHASES.EDGES)) {
-    const p = progress(elapsed, PHASES.EDGES)
-    if (allBuildings.length > 0) allBuildings[0].line.material.opacity = p
-  } else if (elapsed >= phaseEnd(PHASES.EDGES)) {
-    if (allBuildings.length > 0) allBuildings[0].line.material.opacity = 1
+  // edges fade in (fixed time); finishIntro() sets the final opacity itself
+  if (!introFinished) {
+    if (elapsed >= PHASE.start[PHASES.EDGES] && elapsed < phaseEnd(PHASES.EDGES)) {
+      const p = progress(elapsed, PHASES.EDGES)
+      if (allBuildings.length > 0) allBuildings[0].line.material.opacity = p
+    } else if (elapsed >= phaseEnd(PHASES.EDGES)) {
+      if (allBuildings.length > 0) allBuildings[0].line.material.opacity = 1
+    }
   }
 
   // phase 2+: snapshot 20% + state machine
-  if (elapsed >= PHASE.start[PHASES.SAMPLE_20]) {
+  if (!introFinished && elapsed >= PHASE.start[PHASES.SAMPLE_20]) {
     for (const b of allBuildings) {
       if (b.colorPhase === 2) b.material.color.copy(b.baseColor)
     }
@@ -651,13 +744,9 @@ function animate() {
   }
 
   // 1s after title completes, enable bounce/hover/click
-  if (titleComplete) {
+  if (!introFinished && titleComplete) {
     if (titleEndTime === 0) titleEndTime = elapsed
-    if (elapsed - titleEndTime >= 1.0 && st < 9) {
-      st = 9
-      animDone = true
-      setLabelsVisible(true)
-    }
+    if (elapsed - titleEndTime >= 1.0) finishIntro()
   }
 
   // slide scene for side panels
