@@ -10,7 +10,7 @@ Full-screen 3D geospatial landing page with 320 extruded Dutch building footprin
 milojevicdupontnikola.github.io/
 ├── index.html                      # BUILT entry point (copy of source/dist/index.html)
 ├── assets/                         # BUILT output: index.js, index.css, Plex font files (replaced wholesale on deploy)
-├── imgs/                           # Deployed images (webp: profile, EUBUCCO, DBSM, RAF_1922, data_gaps, thesis; og.jpg preview)
+├── imgs/                           # Deployed images (webp: profile, EUBUCCO, DBSM, RAF_1922, data_gaps, thesis; og.jpg preview; favicon.svg, favicon-180.png)
 ├── footprints_centered.geojson     # 320 building footprints (EPSG:3035, centered, 2-decimal coords, compact JSON)
 ├── .nojekyll                       # Disables Jekyll on GitHub Pages
 ├── AGENTS.md                       # This file — project context
@@ -205,7 +205,7 @@ IBM Plex Mono 400/700 from `@fontsource/ibm-plex-mono` (bundled by Vite, no thir
 
 ## Head Metadata
 
-`<title>` `Nikola Milojevic-Dupont – Scientific Consulting`, `description`, `theme-color #000000`, an inline SVG favicon (data URL: white-outlined isometric block on black), `canonical`, Open Graph (`og:type/title/description/url/image`, `og:image:width/height/alt`) and `twitter:card=summary_large_image` are in `source/index.html`; viewport has `viewport-fit=cover` (the CSS uses `env(safe-area-inset-*)`). Every `dvh` declaration in `style.css` is preceded by the same declaration in `vh` for browsers without `dvh` (a test checks it).
+`<title>` `Nikola Milojevic-Dupont – Scientific Consulting`, `description`, `theme-color #000000`, the favicon `/imgs/favicon.svg` (hand-drawn U-shaped building in three oranges on a transparent background, traced from a satellite crop Nikola chose) plus `apple-touch-icon` `/imgs/favicon-180.png` (same shape on black, since phones drop transparency), `canonical`, Open Graph (`og:type/title/description/url/image`, `og:image:width/height/alt`) and `twitter:card=summary_large_image` are in `source/index.html`; viewport has `viewport-fit=cover` (the CSS uses `env(safe-area-inset-*)`). Every `dvh` declaration in `style.css` is preceded by the same declaration in `vh` for browsers without `dvh` (a test checks it).
 
 ## GeoJSON Data
 
