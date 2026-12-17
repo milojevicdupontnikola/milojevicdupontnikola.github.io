@@ -7,6 +7,9 @@ import { pixelReveal } from './pixelReveal.js'
 import { typeInto } from './typewriter.js'
 import { createPanel } from './panels.js'
 import { shouldSkipIntro, markIntroSeen, clearIntroSeen } from './introState.js'
+import { homeCamera } from './cameraFit.js'
+import { isCompact } from './layout.js'
+import { nearestTarget } from './pick.js'
 
 // Reading `window.sessionStorage` itself can throw (blocked storage).
 const introStorage = (() => { try { return window.sessionStorage } catch { return null } })()
@@ -14,9 +17,8 @@ const introStorage = (() => { try { return window.sessionStorage } catch { retur
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0x000000)
 
+// Placed at `home` once the buildings are loaded (updateHome below).
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 5000)
-camera.position.set(0, 280, 540)
-camera.lookAt(0, 0, 0)
 
 // WebGL context and building data. If either fails (no WebGL, fetch rejected,
 // non-OK response), `no-webgl` on <html> turns the page into the plain
@@ -37,16 +39,87 @@ const { renderer, group, glowTargets, allBuildings, projectExtras } = loaded
 
 renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+renderer.domElement.setAttribute('aria-hidden', 'true')
 document.body.appendChild(renderer.domElement)
 
 const labelRenderer = new CSS2DRenderer()
 labelRenderer.setSize(window.innerWidth, window.innerHeight)
 labelRenderer.domElement.classList.add('label-layer')
+// Labels repeat the #nav names; screen readers use the nav.
+labelRenderer.domElement.setAttribute('aria-hidden', 'true')
 document.body.appendChild(labelRenderer.domElement)
 
+// --- Home camera ---
+// City extent, measured once. Buildings are still flat here (scale.z = 0), so
+// the top comes from the tallest building. Measured: x in [-217.3, 278.3], so
+// fitHalfWidth = 300.6; homeCamera() returns the desktop pose (0, 280, 540) for
+// every aspect >= ~1.19 (16:9, 16:10, 3:2, 4:3), so the cap is not needed. It
+// is kept as a guard in case the data changes.
+const cityBox = new THREE.Box3().setFromObject(group)
+cityBox.max.y = Math.max(...allBuildings.map(b => b.height))
+const DESKTOP_HOME = [0, 280, 540]
+let fitHalfWidth = Math.max(Math.abs(cityBox.min.x), Math.abs(cityBox.max.x)) * 1.08
+if (homeCamera({ aspect: 16 / 9, fitHalfWidth }).position.some((v, i) => v !== DESKTOP_HOME[i])) {
+  fitHalfWidth = Math.min(fitHalfWidth, Math.hypot(280, 540) * Math.tan(22.5 * Math.PI / 180) * 1.5)
+}
+
+// In compact layouts the rendered image is shifted with a view offset so the
+// city's on-screen centre sits at 42% of the viewport height (room for the
+// tagline and menu below). The offset is part of the projection matrix, so
+// raycasting and Vector3.project() stay exact.
+const COMPACT_CITY_CENTRE = 0.42
+const home = { position: new THREE.Vector3(), lookAt: new THREE.Vector3() }
+const homeProbe = new THREE.PerspectiveCamera(45, 1, 0.1, 5000)
+const cornerVec = new THREE.Vector3()
+
+function updateHome() {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const pose = homeCamera({ aspect: w / h, fitHalfWidth })
+  home.position.fromArray(pose.position)
+  home.lookAt.fromArray(pose.lookAt)
+  camera.aspect = w / h
+  if (!isCompact(w, h)) {
+    camera.clearViewOffset()
+    return
+  }
+  // Where the city lands vertically when seen from home without an offset.
+  homeProbe.aspect = w / h
+  homeProbe.updateProjectionMatrix()
+  homeProbe.position.copy(home.position)
+  homeProbe.lookAt(home.lookAt)
+  homeProbe.updateMatrixWorld()
+  let top = Infinity
+  let bottom = -Infinity
+  for (let i = 0; i < 8; i++) {
+    cornerVec.set(
+      i & 1 ? cityBox.max.x : cityBox.min.x,
+      i & 2 ? cityBox.max.y : cityBox.min.y,
+      i & 4 ? cityBox.max.z : cityBox.min.z,
+    ).project(homeProbe)
+    const y = (1 - cornerVec.y) / 2 // 0 = top of the viewport, 1 = bottom
+    top = Math.min(top, y)
+    bottom = Math.max(bottom, y)
+  }
+  camera.setViewOffset(w, h, 0, ((top + bottom) / 2 - COMPACT_CITY_CENTRE) * h, w, h)
+}
+
+function moveCameraHome() {
+  camera.position.copy(home.position)
+  camera.lookAt(home.lookAt)
+}
+
+updateHome()
+camera.updateProjectionMatrix()
+moveCameraHome()
+
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight
+  updateHome()
   camera.updateProjectionMatrix()
+  // Leave the camera alone under an open panel or project mode; closing goes
+  // to the new home. A project-mode exit already running is retargeted.
+  if (projectAnimDir === -1) projCamB.copy(home.position)
+  if (!activeSection && slideDir === 0 && !projectActive && projectAnimDir === 0) moveCameraHome()
   renderer.setSize(window.innerWidth, window.innerHeight)
   labelRenderer.setSize(window.innerWidth, window.innerHeight)
   const s = new THREE.Vector2()
@@ -93,6 +166,10 @@ for (const target of glowTargets) {
   label.position.set(lx, yOff, lz)
   container.add(label)
   labels.push({ label, target, el, baseY: yOff })
+  // The label is drawn over its building's roof and catches the click there.
+  el.addEventListener('click', () => {
+    if (animDone && el.classList.contains('is-visible')) openTarget(target)
+  })
 }
 
 function setLabelsVisible(visible) {
@@ -190,6 +267,7 @@ let introFinished = false
 const skipBtn = document.getElementById('skip-intro')
 const navEl = document.getElementById('nav')
 const replayBtn = document.getElementById('replay-intro')
+const projectList = document.querySelector('#project-bar .project-list')
 
 function finishIntro() {
   if (introFinished) return
@@ -226,6 +304,7 @@ function finishIntro() {
   animDone = true
   setLabelsVisible(true)
   navEl.hidden = false
+  projectList.hidden = false
   replayBtn.hidden = false
   skipBtn.hidden = true
   markIntroSeen(introStorage)
@@ -249,6 +328,7 @@ let slideStartTime = 0
 let slideDir = 0 // 1 = entering, -1 = exiting, 0 = idle
 let slideSection = null // section currently sliding in or out
 let activeSection = null // section currently open
+const slideCamFrom = new THREE.Vector3() // camera at close; the exit slide eases it to home
 
 function easeInOutQuad(t) {
   return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t
@@ -276,7 +356,9 @@ for (const section of Object.values(sections)) {
   })
 }
 
+// name: 'about' | 'projects' | 'topics' | 'skills' | 'contact'
 function openSection(name) {
+  if (name === 'projects') { openProjectMode(); return }
   const section = sections[name]
   if (activeSection || slideDir !== 0 || projectActive || projectAnimDir !== 0) return
   activeSection = section
@@ -313,6 +395,7 @@ function closeSection(section) {
   slideSection = section
   slideDir = -1
   slideStartTime = clock.getElapsedTime()
+  slideCamFrom.copy(camera.position)
   setLabelsVisible(true)
 }
 
@@ -440,6 +523,11 @@ function openProjectMode() {
   setLabelsVisible(false)
   for (const l of extraLabels) l.el.classList.add('is-visible')
   projectBar.classList.add('is-open')
+  // The project names replace the menu row. Opened from the menu by keyboard:
+  // focus moves to the first project name and returns to the menu on close.
+  projectReturnFocus = navEl.contains(document.activeElement) ? document.activeElement : null
+  navEl.hidden = true
+  if (projectReturnFocus) projectList.querySelector('button').focus({ preventScroll: true })
   projHeading.classList.remove('is-typed')
   cancelProjTyping = typeInto(projHeading, { msPerChar: 30 })
 
@@ -457,7 +545,7 @@ function openProjectMode() {
   const d = (width * 1.4) / (2 * Math.tan(hFov / 2))
 
   projCamA.copy(camera.position)
-  projLookA.set(0, 0, 0)
+  projLookA.copy(home.lookAt)
   projLookB.copy(center)
   const dir = new THREE.Vector3(-200, 320, 450).normalize()
   projCamB.copy(center).add(dir.multiplyScalar(Math.max(d, 15)))
@@ -473,12 +561,20 @@ function closeProjectMode() {
 
   projCamA.copy(camera.position)
   projLookA.copy(projLookB)
-  projCamB.set(0, 280, 540)
-  projLookB.set(0, 0, 0)
+  projCamB.copy(home.position)
+  projLookB.copy(home.lookAt)
 
   setLabelsVisible(true)
   for (const l of extraLabels) l.el.classList.remove('is-visible')
+  const focusInBar = projectBar.contains(document.activeElement)
   projectBar.classList.remove('is-open')
+  navEl.hidden = false
+  if (focusInBar && projectReturnFocus && projectReturnFocus.isConnected) {
+    projectReturnFocus.focus({ preventScroll: true })
+  } else if (projectBar.contains(document.activeElement)) {
+    document.activeElement.blur()
+  }
+  projectReturnFocus = null
   if (cancelProjTyping) cancelProjTyping()
   cancelProjTyping = null
   projHeading.classList.remove('is-typed')
@@ -494,14 +590,28 @@ const projCamA = new THREE.Vector3()
 const projCamB = new THREE.Vector3()
 const projLookA = new THREE.Vector3()
 const projLookB = new THREE.Vector3()
-const extraHovered = new Set()
-let closestExtra = null
 const extraLabels = []
 
 const projectBar = document.getElementById('project-bar')
 const projHeading = projectBar.querySelector('h2')
 let cancelProjTyping = null
+let projectReturnFocus = null
 projectBar.querySelector('[data-close]').addEventListener('click', closeProjectMode)
+for (const btn of projectList.querySelectorAll('button[data-project]')) {
+  btn.addEventListener('click', () => {
+    const extra = projectExtras.find(e => e.label === btn.dataset.project)
+    if (projectActive && extra) openInfoPanel(extra)
+  })
+}
+// Esc leaves project mode when no info panel is open. Capture phase, so it
+// sees the info panel's state before the panel's own Esc handler closes it.
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && projectActive && !infoPanel.isOpen()) closeProjectMode()
+}, true)
+
+for (const btn of navEl.querySelectorAll('button[data-open]')) {
+  btn.addEventListener('click', () => { if (animDone) openSection(btn.dataset.open) })
+}
 
 for (const extra of projectExtras) {
   const el = document.createElement('div')
@@ -549,61 +659,91 @@ overlayScene.add(overlayQuad)
 const raycaster = new THREE.Raycaster()
 const pointer = new THREE.Vector2()
 const hovered = new Set()
-const meshes = glowTargets.map(t => t.mesh)
-const extraMeshes = projectExtras.map(e => e.mesh)
-const allClickMeshes = meshes.concat(extraMeshes)
+const extraHovered = new Set()
+const pickVec = new THREE.Vector3()
 
+const SECTION_OF_TARGET = { About: 'about', Projects: 'projects', TOPICS: 'topics', SKILLS: 'skills', Contact: 'contact' }
+function openTarget(target) {
+  const name = SECTION_OF_TARGET[target.label]
+  if (name) openSection(name)
+}
+
+// Buildings that can be picked now: the main targets outside project mode,
+// the project buildings inside it.
+function eligibleTargets() {
+  return projectActive ? projectExtras : glowTargets
+}
+
+// All eligible buildings under a screen point, nearest first.
+function raycastAt(clientX, clientY) {
+  pointer.x = (clientX / window.innerWidth) * 2 - 1
+  pointer.y = -(clientY / window.innerHeight) * 2 + 1
+  raycaster.setFromCamera(pointer, camera)
+  const eligible = eligibleTargets()
+  const hits = raycaster.intersectObjects(eligible.map(t => t.mesh))
+  // Double-sided meshes are hit twice (front and back face); keep the first.
+  return [...new Set(hits.map(hit => eligible.find(t => t.mesh === hit.object)))]
+}
+
+// What a click/tap at (clientX, clientY) picks. Raycast first; a touch that
+// misses every building takes the eligible building whose on-screen centre is
+// nearest, within 40px. `extraHits` lists every project building under the
+// point (nearest first) so overlapping ones can be cycled.
+function pickAt(clientX, clientY, isTouch) {
+  let hits = raycastAt(clientX, clientY)
+  if (hits.length === 0 && isTouch) {
+    const eligible = eligibleTargets()
+    const candidates = eligible.map((t, i) => {
+      pickVec.set(t.centroid.x, t.height * 0.5, -t.centroid.z)
+      container.localToWorld(pickVec).project(camera)
+      return {
+        id: String(i),
+        x: (pickVec.x * 0.5 + 0.5) * window.innerWidth,
+        y: (-pickVec.y * 0.5 + 0.5) * window.innerHeight,
+      }
+    })
+    const id = nearestTarget({ x: clientX, y: clientY }, candidates, 40)
+    if (id !== null) hits = [eligible[Number(id)]]
+  }
+  if (hits.length === 0) return {}
+  return projectActive ? { extra: hits[0], extraHits: hits } : { target: hits[0] }
+}
+
+// Hover highlight: mouse only.
 renderer.domElement.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse') return
+  hovered.clear()
+  extraHovered.clear()
   if (!animDone) {
     renderer.domElement.style.cursor = 'default'
     return
   }
-  pointer.x = (e.clientX / window.innerWidth) * 2 - 1
-  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1
-  raycaster.setFromCamera(pointer, camera)
-
-  const hits = raycaster.intersectObjects(allClickMeshes)
-  hovered.clear()
-  extraHovered.clear()
-  closestExtra = null
-  for (const hit of hits) {
-    const target = glowTargets.find(t => t.mesh === hit.object)
-    if (target) hovered.add(target)
-    const extra = projectExtras.find(e => e.mesh === hit.object)
-    if (extra) {
-      extraHovered.add(extra)
-      if (!closestExtra) closestExtra = extra
-    }
-  }
-  renderer.domElement.style.cursor =
-    !projectActive && hovered.size > 0 || projectActive && extraHovered.size > 0 ? 'pointer' : 'default'
+  const hits = raycastAt(e.clientX, e.clientY)
+  for (const t of hits) (projectActive ? extraHovered : hovered).add(t)
+  renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'default'
 })
 
-renderer.domElement.addEventListener('click', () => {
+renderer.domElement.addEventListener('pointerleave', () => {
+  hovered.clear()
+  extraHovered.clear()
+  renderer.domElement.style.cursor = 'default'
+})
+
+// `click` is a PointerEvent in current browsers; older ones lack pointerType,
+// so remember it from pointerdown.
+let lastPointerType = 'mouse'
+renderer.domElement.addEventListener('pointerdown', e => { lastPointerType = e.pointerType })
+
+renderer.domElement.addEventListener('click', e => {
   if (!animDone || projectAnimDir !== 0 || activeSection) return
-  for (const target of hovered) {
-    if (target.label === 'About') {
-      openSection('about')
-    } else if (target.label === 'Projects') {
-      if (!projectActive) openProjectMode()
-    } else if (target.label === 'Contact') {
-      openSection('contact')
-    } else if (target.label === 'SKILLS') {
-      openSection('skills')
-    } else if (target.label === 'TOPICS') {
-      openSection('topics')
-    } else {
-      console.log('Clicked:', target.label)
-    }
-  }
-  if (closestExtra && projectActive) {
-    if (extraHovered.size > 1 && closestExtra === infoTarget) {
-      const other = projectExtras.find(e => e !== closestExtra && extraHovered.has(e))
-      if (other) { infoPanel.close(); openInfoPanel(other) }
-      else { openInfoPanel(closestExtra) }
-    } else {
-      openInfoPanel(closestExtra)
-    }
+  const pointerType = e.pointerType || lastPointerType
+  const { target, extra, extraHits } = pickAt(e.clientX, e.clientY, pointerType === 'touch')
+  if (target) openTarget(target)
+  if (extra) {
+    // Clicking the open one while another is also under the pointer switches to it.
+    const other = extraHits.find(x => x !== extra)
+    if (extra === infoTarget && other) { infoPanel.close(); openInfoPanel(other) }
+    else openInfoPanel(extra)
   }
 })
 
@@ -763,6 +903,11 @@ function animate() {
     // --panel-shift: 0 = in place, 1 = fully off-screen (direction set in CSS)
     section.el.style.setProperty('--panel-shift', String(slideDir === 1 ? 1 - et : et))
     section.el.style.opacity = String(slideDir === 1 ? t : 1 - t)
+    if (slideDir === -1) {
+      // No-op unless a resize moved home while the panel was open.
+      camera.position.lerpVectors(slideCamFrom, home.position, et)
+      camera.lookAt(home.lookAt)
+    }
     if (t >= 1) slideDir = 0
   }
 

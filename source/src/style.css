@@ -118,6 +118,7 @@ ul { list-style: none; }
   pointer-events: auto;
 }
 .building-label.is-visible { opacity: 0.95; }
+.building-label:not(.is-visible) { pointer-events: none; }
 .building-label--extra { font-size: 16px; cursor: auto; pointer-events: none; }
 .building-label--extra.is-visible { opacity: 1; }
 
@@ -364,19 +365,27 @@ ul { list-style: none; }
 }
 #skip-intro:hover { text-shadow: 0 0 12px rgba(255, 255, 255, 0.5); }
 #skip-intro:focus-visible,
-#nav button:focus-visible { outline: 1px solid #fff; outline-offset: 4px; }
+#nav button:focus-visible,
+.project-list button:focus-visible { outline: 1px solid #fff; outline-offset: 4px; }
 
-/* Desktop: the menu row (and replay) is not shown to mouse users; it appears
-   while a keyboard user has focus inside it. Its real styling is Tasks 4-5. */
-#nav {
+/* Menu row (#nav) and, in project mode, the project names (.project-list).
+   Desktop: not shown to mouse users; a small row under the top title appears
+   while a keyboard user has focus inside it. Screen readers always reach it. */
+#nav,
+.project-list {
   position: fixed;
-  left: calc(5vw + env(safe-area-inset-left));
-  bottom: calc(10dvh + env(safe-area-inset-bottom));
+  top: calc(3dvh + 44px + env(safe-area-inset-top));
+  left: 0;
+  right: 0;
   z-index: 20;
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+  padding: 0 5vw;
 }
-#nav button {
+#nav button,
+.project-list button {
   padding: 4px 0;
   border: 0;
   background: none;
@@ -386,14 +395,40 @@ ul { list-style: none; }
   font-weight: 700;
   letter-spacing: 2px;
   cursor: pointer;
+  pointer-events: auto;
 }
-#nav:not(:focus-within) {
-  position: fixed;
+#nav button:hover,
+.project-list button:hover { text-shadow: 0 0 12px rgba(255, 255, 255, 0.5); }
+#nav:not(:focus-within),
+.project-list:not(:focus-within) {
   width: 1px;
   height: 1px;
+  padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Compact: both rows always visible, near the bottom above the tagline.
+   Provisional placement; the compact layout proper is Task 5. */
+@media (max-width: 767.98px), (orientation: portrait), (max-height: 499.98px) {
+  #nav,
+  .project-list,
+  #nav:not(:focus-within),
+  .project-list:not(:focus-within) {
+    top: auto;
+    bottom: calc(3dvh + 48px + env(safe-area-inset-bottom));
+    width: auto;
+    height: auto;
+    padding: 0 4vw;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+  .project-list,
+  .project-list:not(:focus-within) { bottom: calc(24dvh + env(safe-area-inset-bottom)); }
+  #nav button,
+  .project-list button { min-height: 44px; }
 }
 
 /* Intro skipped at startup: scene and title fade in. */
