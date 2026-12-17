@@ -136,11 +136,10 @@ function moveCameraHome() {
 updateHome()
 moveCameraHome()
 
-// Title and tagline heights for the compact layout (nav row above the tagline,
-// project column below the title). Their full text is always laid out.
+// Tagline height for the compact layout (nav row above the tagline). Its full
+// text is always laid out.
 const rootStyle = document.documentElement.style
 function measureTitles() {
-  rootStyle.setProperty('--title-bottom', Math.ceil(titleTop.getBoundingClientRect().bottom) + 'px')
   rootStyle.setProperty('--tagline-h', Math.ceil(titleBottom.getBoundingClientRect().height) + 'px')
 }
 
@@ -238,7 +237,6 @@ const titleBottom = document.getElementById('title-bottom')
 const subtitleEl = document.getElementById('subtitle')
 const subtitleLines = subtitleEl.querySelectorAll('[data-sub]')
 measureTitles()
-new ResizeObserver(measureTitles).observe(titleTop)
 new ResizeObserver(measureTitles).observe(titleBottom)
 
 let titleStarted = false
@@ -622,6 +620,8 @@ function updateInfoPanelPosition() {
 
   let top = (window.innerHeight - ph) / 2
   top = Math.max(GAP, Math.min(top, window.innerHeight * 0.74 - ph))
+  // Never over the title line.
+  top = Math.max(top, titleTop.getBoundingClientRect().bottom + 12)
   infoPanelEl.style.setProperty('--info-left', left + 'px')
   infoPanelEl.style.setProperty('--info-top', top + 'px')
 }
@@ -671,8 +671,9 @@ function projectPose(position, offset) {
   const dir = isCompactNow() ? PROJ_DIR_COMPACT : PROJ_DIR
   offset.set(0, 0)
   if (isCompactNow()) {
-    // Room above the buildings for the title and their two-line labels.
-    const top = (titleTop.getBoundingClientRect().bottom + 44) / h
+    // The title is faded out in compact project mode (style.css); leave room
+    // above the buildings for their two-line labels.
+    const top = 60 / h
     const region = sideSheetQuery.matches
       ? { left: 0.05, right: 0.47, top, bottom: 0.94 }
       : { left: 0.06, right: 0.94, top, bottom: 0.45 }

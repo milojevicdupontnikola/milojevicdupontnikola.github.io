@@ -327,13 +327,15 @@ ul { list-style: none; }
 }
 .info-figure.is-shown { opacity: 1; }
 [data-image-side='left'] .info-figure { left: 3%; right: auto; }
+/* Keeps a side-anchored image clear of the centred project heading */
+.info-figure { --figure-cap: calc(50vw - 170px); }
 [data-project='EUBUCCO'] .info-figure,
 [data-project='DBSM'] .info-figure { bottom: 12%; }
-[data-project='EUBUCCO'] .info-figure img { width: min(600px, 40vw); }
-[data-project='DBSM'] .info-figure img { width: min(600px, 40vw); }
-[data-project='AI Climate Institute'] .info-figure img { width: min(400px, 40vw); }
-[data-project="CCAI's Data Gaps"] .info-figure img { width: min(672px, 40vw); }
-[data-project='Academic Research'] .info-figure img { width: min(400px, 40vw); }
+[data-project='EUBUCCO'] .info-figure img { width: min(600px, 40vw, var(--figure-cap)); }
+[data-project='DBSM'] .info-figure img { width: min(600px, 40vw, var(--figure-cap)); }
+[data-project='AI Climate Institute'] .info-figure img { width: min(400px, 40vw, var(--figure-cap)); }
+[data-project="CCAI's Data Gaps"] .info-figure img { width: min(672px, 40vw, var(--figure-cap)); }
+[data-project='Academic Research'] .info-figure img { width: min(400px, 40vw, var(--figure-cap)); }
 
 /* --- Intro controls: loading line, skip, nav --- */
 
@@ -421,7 +423,7 @@ ul { list-style: none; }
    Phones (portrait and landscape), portrait tablets, tall narrow windows.
    Intro text wraps; the menu row is visible above the tagline; section
    panels are full-screen sheets sliding up; project mode has a bottom bar and
-   a bottom sheet. --title-bottom and --tagline-h are measured by main.js. */
+   a bottom sheet. --tagline-h is measured by main.js. */
 @media (max-width: 767.98px), (orientation: portrait), (max-height: 499.98px) {
   .title-line {
     left: 0;
@@ -434,6 +436,9 @@ ul { list-style: none; }
   }
   /* The project bar takes the bottom of the screen in project mode */
   .is-project-mode #title-bottom { visibility: hidden; }
+  /* The project buildings take the top of the screen: the title fades out */
+  #title-top { transition: opacity 0.3s; }
+  .is-project-mode #title-top { opacity: 0; }
 
   #subtitle {
     top: 16%;
@@ -596,7 +601,7 @@ ul { list-style: none; }
    buildings framed in the left half (main.js projectPose). */
 @media (orientation: landscape) and (max-height: 499.98px) {
   #project-bar {
-    top: var(--title-bottom, 15dvh);
+    top: env(safe-area-inset-top);
     left: 50%;
     justify-content: center;
     padding-top: 8px;
@@ -604,7 +609,7 @@ ul { list-style: none; }
     background: linear-gradient(to right, rgba(0, 0, 0, 0), #000 32px);
   }
   #info-panel {
-    inset: var(--title-bottom, 0px) 0 0 50%;
+    inset: env(safe-area-inset-top) 0 0 50%;
     height: auto;
     border-top: 0;
     border-left: 1px solid rgba(255, 255, 255, 0.25);
@@ -615,7 +620,7 @@ ul { list-style: none; }
 /* Intro skipped at startup: scene and title fade in. */
 .is-fading-in canvas,
 .is-fading-in .label-layer,
-.is-fading-in .title-line { animation: fade-in 0.6s ease-out both; }
+.is-fading-in .title-line { animation: fade-in 0.6s ease-out backwards; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* --- Plain page fallback ---
