@@ -419,8 +419,10 @@ ul { list-style: none; }
 .project-list button:focus-visible { outline: 1px solid #fff; outline-offset: 4px; }
 
 /* Menu row (#nav) and, in project mode, the project names (.project-list).
-   Desktop: not shown to mouse users; a small row under the top title appears
-   while a keyboard user has focus inside it. Screen readers always reach it. */
+   The menu row is never shown to mouse or touch users, on any screen size: a
+   small row under the top title appears while a keyboard user has focus inside
+   it, and screen readers always reach it. The project names follow the same
+   rule on mouse desktops and are visible on touch screens (below). */
 #nav,
 .project-list {
   position: fixed;
@@ -460,14 +462,11 @@ ul { list-style: none; }
   white-space: nowrap;
 }
 
-/* Touch screens in the desktop layout (landscape tablets): there is no hover
-   to find the buildings, so the menu row and, in project mode, the project
-   names are shown, small, at the bottom as in the compact layout. Mouse
-   desktops keep them hidden. The conditions after the first two are the
+/* Touch screens in the desktop layout (landscape tablets): in project mode
+   the project names are shown, small, at the bottom as in the compact layout.
+   Mouse desktops keep them hidden. The conditions after the first two are the
    complement of the compact query below. */
 @media (hover: none) and (pointer: coarse) and (min-width: 768px) and (orientation: landscape) and (min-height: 500px) {
-  #nav,
-  #nav:not(:focus-within),
   #project-bar .project-list,
   #project-bar .project-list:not(:focus-within) {
     top: auto;
@@ -479,22 +478,13 @@ ul { list-style: none; }
     clip-path: none;
     white-space: normal;
   }
-  /* Just above the tagline */
-  #nav,
-  #nav:not(:focus-within) {
-    bottom: calc(3vh + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
-    bottom: calc(3dvh + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
-  }
   /* Between [ close ] (bottom 10%) and the "Recent Projects" heading, which
      moves up on short screens to make room */
   #project-bar .project-list,
   #project-bar .project-list:not(:focus-within) { bottom: calc(10% + 22px); }
   #project-bar h2 { bottom: max(18%, calc(10% + 66px)); }
-  #nav button,
   .project-list button { min-height: 40px; }
-  #replay-intro { opacity: 0.6; }
-  /* Behind an open section panel or project card: out of the way */
-  .is-section-open #nav,
+  /* Behind an open project card: out of the way */
   .is-info-open #project-bar .project-list { visibility: hidden; }
 }
 
@@ -536,23 +526,8 @@ ul { list-style: none; }
   .building-label { font-size: 12px; letter-spacing: 2px; -webkit-text-stroke: 2px #000; }
   .building-label--extra { font-size: 13px; }
 
-  /* Menu row above the tagline; [ skip ] uses the same spot during the intro */
-  #nav,
-  #nav:not(:focus-within) {
-    top: auto;
-    bottom: calc(3vh + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
-    bottom: calc(3dvh + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
-    width: auto;
-    height: auto;
-    padding: 0 calc(4vw + env(safe-area-inset-right)) 0 calc(4vw + env(safe-area-inset-left));
-    gap: 0 14px;
-    overflow: visible;
-    clip-path: none;
-    white-space: normal;
-  }
-  #nav button,
   .project-list button { min-height: 44px; letter-spacing: 1px; }
-  #replay-intro { opacity: 0.6; }
+  /* [ skip ] sits just above where the tagline will type */
   #skip-intro {
     bottom: calc(3vh + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
     bottom: calc(3dvh + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
