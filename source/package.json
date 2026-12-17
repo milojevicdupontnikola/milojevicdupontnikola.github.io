@@ -6,13 +6,15 @@
     "predev": "cp ../footprints_centered.geojson public/",
     "dev": "vite",
     "prebuild": "cp ../footprints_centered.geojson public/",
-    "build": "vite build"
+    "build": "vite build",
+    "test": "vitest run"
   },
   "dependencies": {
     "gsap": "^3.12.0",
     "three": "^0.170.0"
   },
   "devDependencies": {
-    "vite": "^5.4.0"
+    "vite": "^5.4.0",
+    "vitest": "^4.1.12"
   }
 }
