@@ -462,9 +462,8 @@ ul { list-style: none; }
   white-space: nowrap;
 }
 
-/* [ replay intro ]: small and grey just above the tagline. Mouse desktops
-   show it only while it has keyboard focus; touch screens and the compact
-   layout always (rules below). Gone while a section or project mode is open. */
+/* [ replay intro ]: small and grey just above the tagline, on every screen.
+   Gone while a section or project mode is open. */
 #replay-intro {
   position: fixed;
   left: 50%;
@@ -484,7 +483,6 @@ ul { list-style: none; }
 }
 #replay-intro:hover { color: #fff; }
 #replay-intro:focus-visible { outline: 1px solid #fff; outline-offset: 2px; color: #fff; }
-#replay-intro:not(:focus-visible) { opacity: 0; pointer-events: none; }
 :is(.is-section-open, .is-project-mode) #replay-intro { visibility: hidden; }
 
 /* Touch screens in the desktop layout (landscape tablets): in project mode
@@ -509,7 +507,6 @@ ul { list-style: none; }
   #project-bar .project-list:not(:focus-within) { bottom: calc(10% + 22px); }
   #project-bar h2 { bottom: max(18%, calc(10% + 66px)); }
   .project-list button { min-height: 40px; }
-  #replay-intro:not(:focus-visible) { opacity: 1; pointer-events: auto; }
   /* Behind an open project card: out of the way */
   .is-info-open #project-bar .project-list { visibility: hidden; }
 }
@@ -556,7 +553,6 @@ ul { list-style: none; }
   .is-info-open .building-label--extra:not(.is-current) { opacity: 0; }
 
   .project-list button { min-height: 44px; letter-spacing: 1px; }
-  #replay-intro:not(:focus-visible) { opacity: 1; pointer-events: auto; }
   /* [ skip ] sits just above where the tagline will type */
   #skip-intro {
     bottom: calc(3vh + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
