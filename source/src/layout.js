@@ -1,5 +1,7 @@
 // Compact (phone-class) layout: narrow viewports, any portrait viewport,
-// and short landscape phones.
+// and short landscape phones. This is the readable statement of the rule; the
+// app itself uses COMPACT_QUERY through matchMedia (tests pin both, and pin
+// the query to style.css).
 export function isCompact(width, height) {
   return width < 768 || height > width || height < 500
 }

@@ -9,7 +9,7 @@ Full-screen 3D geospatial landing page with 320 extruded Dutch building footprin
 ```
 milojevicdupontnikola.github.io/
 ├── index.html                      # BUILT entry point (copy of source/dist/index.html)
-├── assets/                         # BUILT output: index.js, index.css, font files (replaced wholesale on deploy)
+├── assets/                         # BUILT output: index.js, index.css, Plex font files (replaced wholesale on deploy)
 ├── imgs/                           # Deployed images (webp: profile, EUBUCCO, DBSM, RAF_1922, data_gaps, thesis; og.jpg preview)
 ├── footprints_centered.geojson     # 320 building footprints (EPSG:3035, centered, 2-decimal coords, compact JSON)
 ├── .nojekyll                       # Disables Jekyll on GitHub Pages
@@ -27,10 +27,10 @@ milojevicdupontnikola.github.io/
     │   ├── main.js                 # Scene, camera, intro, labels, hover/click/tap, sections, project mode, readout, drift
     │   ├── loadBuildings.js        # GeoJSON fetch, extrusion, glow, colors, target/extra detection by id
     │   ├── waveShader.js           # Vertex + fragment shader for the wave overlay (lens distortion bubble)
-    │   ├── pixelReveal.js          # Canvas pixel-reveal of the Contact and project images
+    │   ├── pixelReveal.js          # Pixel reveal (grid of DOM cells, GSAP) of the Contact and project images
     │   ├── typewriter.js           # typeInto(): types an element's own text with a cursor (text stays in HTML)
     │   ├── panels.js               # createPanel(): open/close, [data-close], Esc, dialog role, focus in/out
-    │   ├── layout.js               # isCompact(), COMPACT_QUERY, SIDE_SHEET_QUERY (mirrored in style.css)
+    │   ├── layout.js               # COMPACT_QUERY, SIDE_SHEET_QUERY (mirrored in style.css); isCompact() states the rule readably
     │   ├── cameraFit.js            # homeCamera() aspect-aware pose, fitExtent()
     │   ├── pick.js                 # nearestTarget(): tap picking within 40px
     │   ├── readout.js              # placeReadout(): positions the year readout inside the viewport
@@ -38,7 +38,7 @@ milojevicdupontnikola.github.io/
     │   ├── drift.js                # Pure idle-drift model (createDrift)
     │   ├── style.css               # All styling: desktop first, compact @media block, .no-js/.no-webgl plain page
     │   └── fonts/                  # noto-sans-math-arrow.woff2 (one-glyph subset) + README (OFL note)
-    └── tests/                      # Vitest: cameraFit, drift, introState, layout, pick, readout, typewriter
+    └── tests/                      # Vitest: cameraFit, css, drift, introState, layout, pick, readout, typewriter
 ```
 
 ## Branch Management
@@ -89,7 +89,9 @@ Compact differences:
 
 ## Navigation
 
-- `<nav id="nav">` (About, Projects, Topics, Skills, Contact + `replay intro`) is real buttons, hidden until the intro finishes, `data-open` attributes name the section. It is the keyboard and screen-reader route; the 3D labels and canvas are `aria-hidden` and clicking the labelled buildings does the same.
+- `<nav id="nav">` (About, Projects, Topics, Skills, Contact + `replay intro`) is real buttons, hidden until the intro finishes, `data-open` attributes name the section. It is the keyboard and screen-reader route; the 3D labels and canvas are `aria-hidden`. Clicking a labelled building, or its label (labels are `pointer-events: auto` and clickable once visible), does the same.
+- Visibility of the menu row: compact shows it above the tagline; desktop with a mouse keeps it visually hidden (it appears under the title only while keyboard focus is inside); **touch screens in the desktop layout** (`@media (hover: none) and (pointer: coarse)` plus the complement of the compact query, e.g. a landscape tablet at 1180×820) show it small above the tagline, and in project mode show the project names between "Recent Projects" and `[ close ]` (hidden while a project card is open).
+- While a section panel or project mode is open, `#nav` is `inert`. Keyboard activation of `[ skip ]` moves focus to the first menu button. Compact full-screen section sheets get `aria-modal="true"`; desktop side panels do not.
 - Sections: `about` (right panel, slides city left), `contact` (left panel with portrait), `skills` and `topics` (box-grid panels, plain headings), plus Projects.
 - Panels are static HTML (`.side-panel`, `#project-bar`, `#info-panel`); `createPanel()` adds `role="dialog"`, `is-open`, Esc to close, focus into the panel on open and back to the opener on close. One mode at a time, blocked during transitions; `clickBlockUntil` ignores clicks for 350 ms after a panel finishes opening.
 
@@ -114,7 +116,7 @@ Full intro takes **~22s** from page load until clickable. Extrusion runs only du
 
 ### Skip, session skip, replay
 
-- `finishIntro()` (idempotent) jumps to the finished state: stops typewriters and the wave tween, sets colors, extrusion, glows, titles, shows labels/nav/project list and the replay button, hides the skip button, sets state 9 and `animDone`.
+- `finishIntro()` (idempotent) jumps to the finished state: stops typewriters and the wave tween, disposes the wave render targets and overlay material/geometry, sets colors, extrusion, glows, titles, clears the subtitle line classes, shows labels/nav/project list and the replay button, hides the skip button, sets state 9 and `animDone`.
 - A `[ skip ]` button (`#skip-intro`, shown from the start) and Esc call it.
 - Seen once in this browser session (`sessionStorage` key `introSeen`, via `introState.js`) or `prefers-reduced-motion`: the page starts directly in the finished state with a fade-in (`is-fading-in`). Storage that throws is tolerated.
 - `replay intro` button in the nav clears the flag and reloads.
@@ -126,6 +128,7 @@ Full intro takes **~22s** from page load until clickable. Extrusion runs only du
 - Custom `ShaderMaterial` with `getCoverUV`, `getLensDistortion` and `linearToSRGB()` (Three.js r170 doesn't auto-encode custom ShaderMaterial)
 - Render targets sized with `renderer.getDrawingBufferSize()` (physical pixels)
 - While `overlayActive`, only the overlay renders (skips main scene)
+- A resize during the wave ends it at once (as if its tween completed): resized targets no longer hold the snapshots
 
 ## Subtitles and Title
 
@@ -160,9 +163,10 @@ Project extras (only labelled/clickable in project mode, ids in `PROJECT_EXTRA_I
 - **Glow**: 3 additive layers per glowing building (scales 1.008/1.02/1.04), sine pulsing
 - **Container group**: scene slides/scales via `container` for About-like sections (desktop)
 - **Hover (mouse only)**: glow ×1.8, fill 40% toward white, pointer cursor. Touch has no hover; a tap picks the nearest target within 40px (`pick.js`).
-- **Bounce**: main labels `sin(elapsed * 1.5 + centroid.x) * 4`; extras `sin(elapsed * 1.5) * 2`
+- **Bounce**: main labels `sin(elapsed * 1.5 + centroid.x) * 4`; extras `sin(elapsed * 1.5) * 2` (none under reduced motion)
 - **Layering**: canvas base; CSS2D labels z-index 10; title/subtitle 20; side panels 25; project info 30
-- **CSS2DRenderer**: `pointer-events: none`; labels monospace uppercase white with black stroke
+- **CSS2DRenderer**: the layer is `pointer-events: none`; the main labels are `pointer-events: auto` once visible (click opens their section, hover keeps the building hovered); project labels are not clickable. Labels are monospace uppercase white with black stroke
+- **Touch CSS**: no text-size inflation, `overscroll-behavior: none` on the page (scrolling sheets use `contain`), no tap highlight / selection / callout on canvas and labels, `touch-action: manipulation` on canvas, labels and buttons. Pinch zoom is not disabled
 
 ## Construction-Year Readout
 
@@ -177,44 +181,48 @@ After 4s without input (`pointermove`, `pointerdown`, `keydown`, `wheel`, `touch
 - Desktop: city slides (About: x -200, scale 0.8; Contact: +120; Topics: +200; Skills: -200) over 1.2s easeInOutQuad while the panel slides in; title/labels fade. After 900ms the heading types (About, Contact); body text fades in after; Skills/Topics have a static heading and only the close button fades in.
 - Compact: full-screen sheet, no slide.
 - Close via `[ close ]` or Esc reverses everything. The Contact photo and project images appear with a pixel reveal (`pixelReveal.js`).
-- Body text is monospace 14px (`--body-size`), line-height 1.7; About bullets (`.about-expertise`) bold.
+- Body text is monospace `clamp(13px, 1.1vw, 14px)` (`--body-size`; 15px in compact), line-height 1.7; About bullets (`.about-expertise`) bold.
 
 ## Project Mode
 
 **Trigger**: PROJECTS building, nav button, or label, after the intro.
 
 - Camera frames the combined box of Projects + the five project buildings from `PROJ_DIR` (-200, 320, 450 normalized; `PROJ_DIR_COMPACT` in compact) over 1s easeInOutQuad. "Recent Projects" heading types; `#project-bar` has a button per project (`.project-list`, same effect as clicking the building) and `[ close ]`. Esc closes (an open info panel first).
-- Selecting a project opens `#info-panel article[data-project=...]`: an `.info-card` (heading typewriter, body, `[ close ]`) with an `.info-figure` image (pixel reveal). Desktop: card next to the building in screen space, image beside it (`data-image-side="left"` flips); compact: bottom sheet (side sheet in short landscape). Switching projects closes the current one and opens the new one.
+- Selecting a project opens `#info-panel article[data-project=...]`: an `.info-card` (`<h3>` heading typewriter under the "Recent Projects" `<h2>`, body, `[ close ]`) with an `.info-figure` image (pixel reveal). Desktop: card next to the building in screen space (computed on open, on resize and during the project camera move, not per frame), image beside it (`data-image-side="left"` flips). The desktop card takes the mouse (`pointer-events: auto`; the rest of `#info-panel` passes clicks to the canvas): the body text scrolls with the wheel between the fixed heading and `[ close ]`. Compact: bottom sheet (side sheet in short landscape). Switching projects closes the current one and opens the new one.
 - Five projects: EUBUCCO, DBSM, AI Climate Institute, CCAI's Data Gaps, Academic Research (links open in a new tab with `rel="noopener"`).
 - Extra labels and clickability exist only in project mode.
 
 ## Fallback Page
 
-`<html class="no-js">` is removed by an inline script. Without JavaScript, or if WebGL or the geojson fails (`main.js` adds `no-webgl`, removes `#loading`, stops), `style.css` shows the same HTML as a plain scrolling page (every section, project and image visible, no canvas, nav or close buttons).
+`<html class="no-js">` is removed by an inline classic script in `<head>`. Without JavaScript, or if WebGL or the geojson fails (`main.js` adds `no-webgl`, removes `#loading`, stops), `style.css` shows the same HTML as a plain scrolling page (every section, project and image visible, no canvas, nav or close buttons; `display: none !important` because three.js puts an inline display on its canvas).
+
+The same inline script also adds `no-webgl` when the app cannot start at all: at once if the browser lacks module scripts (`!('noModule' in HTMLScriptElement.prototype)`), and from `error` (capture phase; for resource errors only when the target is a `<script>`, so failed images or fonts do not count) and `unhandledrejection` listeners, unless `window.__appReady` is set. `main.js` sets `window.__appReady = true` after the first `animate()` call returned; a later runtime error leaves the 3D page alone. This covers a module that fails to load or parse (e.g. no top-level await) and any throw before the first frame.
 
 ## Accessibility
 
-Real headings and buttons, `aria-label`s on sections, panels as dialogs with focus management, visible `:focus-visible` outlines, canvas/labels `aria-hidden`, `lang="en"`, image alt texts, `prefers-reduced-motion` skips the intro and drift.
+Real headings and buttons, `aria-label`s on sections (and `aria-label="Skip intro"` on `[ skip ]`), panels as dialogs with focus management, visible `:focus-visible` outlines, canvas/labels `aria-hidden`, `lang="en"`, image alt texts.
+
+**Reduced motion** (`prefers-reduced-motion: reduce`, one `motionQuery` in `main.js`, read live): the intro and the idle drift are skipped; labels do not bounce and glows do not pulse (static values); section slides and the project camera move take no time; section, project-bar and project headings appear without typing; images appear without the pixel reveal; `replay intro` is hidden (CSS).
 
 ## Fonts
 
-IBM Plex Mono 400/700 from `@fontsource/ibm-plex-mono` (bundled by Vite, no third-party requests). Plex's latin subset lacks U+2192, so the tagline arrow uses `src/fonts/noto-sans-math-arrow.woff2`, a subset of Noto Sans Math (OFL) containing only that glyph, declared in `style.css` with `unicode-range: U+2192`, `font-display: block`. Nothing is loaded from Google. To regenerate: `pyftsubset <noto-sans-math-latin-400-normal.woff2> --unicodes=U+2192 --flavor=woff2 --output-file=src/fonts/noto-sans-math-arrow.woff2`.
+IBM Plex Mono 400/700 from `@fontsource/ibm-plex-mono` (bundled by Vite, no third-party requests). Plex's latin subset lacks U+2192, so the tagline arrow uses `src/fonts/noto-sans-math-arrow.woff2`, a subset of Noto Sans Math (OFL) containing only that glyph, declared in `style.css` with `unicode-range: U+2192`, `font-display: block`. It is small enough that Vite inlines it into `assets/index.css` as a data URL (it is not emitted to `assets/`). Nothing is loaded from Google. To regenerate: `pyftsubset <noto-sans-math-latin-400-normal.woff2> --unicodes=U+2192 --flavor=woff2 --output-file=src/fonts/noto-sans-math-arrow.woff2`.
 
 ## Head Metadata
 
-`description`, `theme-color #000000`, `canonical`, Open Graph (`og:type/title/description/url/image`) and `twitter:card=summary_large_image` are in `source/index.html`; viewport has `viewport-fit=cover` (the CSS uses `env(safe-area-inset-*)`).
+`<title>` `Nikola Milojevic-Dupont – Scientific Consulting`, `description`, `theme-color #000000`, an inline SVG favicon (data URL: white-outlined isometric block on black), `canonical`, Open Graph (`og:type/title/description/url/image`, `og:image:width/height/alt`) and `twitter:card=summary_large_image` are in `source/index.html`; viewport has `viewport-fit=cover` (the CSS uses `env(safe-area-inset-*)`). Every `dvh` declaration in `style.css` is preceded by the same declaration in `vh` for browsers without `dvh` (a test checks it).
 
 ## GeoJSON Data
 
-- Source: 320 Dutch building footprints from EUBUCCO (EPSG:3035). Each feature has `id` (string) and `year` (1630–2009) in `properties` (other columns present but unused).
-- `prepare_data.py` (run in `source/`, needs geopandas) centers the raw file, rounds coordinates to 2 decimals (1 cm) and writes compact JSON to the repo-root `footprints_centered.geojson` (~625 KB; the unrounded pretty-printed version was ~1.7 MB).
+- Source: 320 Dutch building footprints from EUBUCCO (EPSG:3035). Each feature has only `id` (string) and `year` (1630–2009) in `properties`.
+- `prepare_data.py` (run in `source/`, needs geopandas) keeps only `id`, `year` and the geometry, centers the raw file, rounds coordinates to 2 decimals (1 cm) and writes compact JSON to the repo-root `footprints_centered.geojson` (~605 KB; the unrounded pretty-printed version was ~1.7 MB).
 - Single canonical file at the repo root; copied to `source/public/` (git-ignored) by `predev`/`prebuild`.
 
 ## Tests
 
-`cd source && npm test` (Vitest, pure modules): `cameraFit` (home pose, fitExtent), `drift`, `introState`, `layout` (including that `COMPACT_QUERY` equals the CSS query), `pick`, `readout`, `typewriter`. Rendering, panels and animation are checked by hand in the browser (375×812, 768×1024, 1280×800).
+`cd source && npm test` (Vitest, pure modules): `cameraFit` (home pose, fitExtent), `css` (vh fallback before every dvh), `drift`, `introState`, `layout` (including that `COMPACT_QUERY` equals the CSS query), `pick`, `readout`, `typewriter`. Rendering, panels and animation are checked by hand in the browser (375×812, 768×1024, 1280×800).
 
 ## Build Config
 
-- `vite.config.js`: `build.target: 'esnext'`, stable names `assets/index.js`, `assets/[name][extname]` (CSS and font files are emitted to `assets/` too)
+- `vite.config.js`: `build.target: 'esnext'`, stable names `assets/index.js`, `assets/[name][extname]` (CSS and the Plex font files are emitted to `assets/` too; the arrow subset is inlined into the CSS)
 - `package.json`: `predev`/`prebuild` copy the geojson to `public/`

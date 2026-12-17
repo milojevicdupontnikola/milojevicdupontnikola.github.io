@@ -33,10 +33,11 @@ try {
 } catch (err) {
   console.error('3D scene unavailable, showing plain page:', err)
   document.documentElement.classList.add('no-webgl')
-  loadingEl.remove()
+  loadingEl?.remove()
   await new Promise(() => {}) // never resolves: nothing below runs
 }
-loadingEl.remove()
+// Optional: a visitor with cached old HTML may not have the element.
+loadingEl?.remove()
 const { renderer, group, glowTargets, allBuildings, projectExtras } = loaded
 
 renderer.setSize(window.innerWidth, window.innerHeight)
@@ -70,6 +71,12 @@ if (homeCamera({ aspect: 16 / 9, fitHalfWidth }).position.some((v, i) => v !== D
 const compactQuery = window.matchMedia(COMPACT_QUERY)
 const sideSheetQuery = window.matchMedia(SIDE_SHEET_QUERY)
 const isCompactNow = () => compactQuery.matches
+
+// prefers-reduced-motion: the intro is skipped, and after it nothing bounces,
+// pulses, slides, flies or types; images appear without the pixel reveal.
+// Read live, so a change of the setting applies from the next action.
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+const reduceMotion = () => motionQuery.matches
 
 // In compact layouts the rendered image is shifted with a view offset so the
 // city's on-screen centre sits at 42% of the viewport height (room for the
@@ -157,6 +164,8 @@ window.addEventListener('resize', () => {
   updateHome()
   renderer.setSize(window.innerWidth, window.innerHeight)
   labelRenderer.setSize(window.innerWidth, window.innerHeight)
+  // The wave's snapshots do not survive a resize: end it.
+  if (overlayActive) endWave()
   const s = new THREE.Vector2()
   renderer.getDrawingBufferSize(s)
   if (targetA) targetA.setSize(s.x, s.y)
@@ -164,6 +173,7 @@ window.addEventListener('resize', () => {
   if (overlayQuad) {
     overlayQuad.material.uniforms.uResolution.value.set(s.x, s.y)
   }
+  infoPositionDirty = true
 
   // Put camera, city and panels in the right state for the new layout.
   if (projectActive) {
@@ -184,27 +194,19 @@ window.addEventListener('resize', () => {
     if (slideDir !== 0) finishSlide()
     if (activeSection) {
       setSectionAxis(activeSection)
+      setSheetModal(activeSection)
       applySlide(activeSection, 1, 1)
     }
     moveCameraHome()
   }
 })
 
-const PHASES = {
-  PITCH_BLACK: 0,
-  EDGES: 1,
-  SAMPLE_20: 2,
-  ALL_COLOR: 3,
-  EXTRUDE: 4,
-  GLOW: 5,
-}
-
-const PHASE = {
-  start: [0, 0.8, 2.5, 5.0, 7.5, 10.0],
-  dur:   [0, 1.5, 0.1, 1.8, 1.5, 2.0],
-}
-
-function phaseEnd(i) { return PHASE.start[i] + PHASE.dur[i] }
+// Fixed intro timings (s). Everything after STATE_MACHINE_START is driven by
+// the state machine in animate().
+const EDGES_START = 0.8
+const EDGES_DUR = 1.5
+const STATE_MACHINE_START = 2.5
+const EXTRUDE_DUR = 1.5
 
 const container = new THREE.Group()
 scene.add(container)
@@ -317,15 +319,22 @@ function startWaveTransition() {
   overlayQuad.material.uniforms.uTexture1Size.value.set(targetA.width, targetA.height)
   overlayQuad.material.uniforms.uTexture2Size.value.set(targetB.width, targetB.height)
   overlayQuad.material.uniforms.uProgress.value = 0
-  const tween = gsap.to(overlayQuad.material.uniforms.uProgress, {
+  waveTween = gsap.to(overlayQuad.material.uniforms.uProgress, {
     value: 1,
     duration: 1.8,
     ease: 'power4.in',
-    onComplete: () => {
-      overlayDone = true
-    },
+    onComplete: endWave,
   })
-  introStoppers.push(() => tween.kill())
+}
+
+// The wave is over (its tween completed, or a resize cut it short: the
+// render targets are resized then and no longer hold the snapshots). The
+// state machine (state 4) switches back to the scene on the next frame.
+let waveTween = null
+function endWave() {
+  if (waveTween) waveTween.kill()
+  waveTween = null
+  overlayDone = true
 }
 
 // The finished intro state, reached by the intro running to its end, by the
@@ -343,9 +352,12 @@ function finishIntro() {
   introFinished = true
   for (const stop of introStoppers) stop()
   introStoppers.length = 0
+  if (waveTween) waveTween.kill()
+  waveTween = null
 
   overlayActive = false
   overlayDone = false
+  disposeWave()
   if (allBuildings.length > 0) allBuildings[0].line.material.opacity = 1 // shared edge material
   for (const b of allBuildings) {
     b.material.color.copy(b.baseColor)
@@ -366,6 +378,8 @@ function finishIntro() {
     el.classList.add('is-typed')
   }
   subtitleEl.classList.remove('is-visible')
+  // No hidden half-typed line left for screen readers.
+  for (const p of subtitleLines) p.classList.remove('is-current', 'is-typing')
   titleStarted = true
   titleComplete = true
 
@@ -379,7 +393,11 @@ function finishIntro() {
   markIntroSeen(introStorage)
 }
 
-skipBtn.addEventListener('click', finishIntro)
+skipBtn.addEventListener('click', e => {
+  finishIntro()
+  // Keyboard activation (no pointer, detail 0): continue in the menu.
+  if (e.detail === 0) navEl.querySelector('button').focus({ preventScroll: true })
+})
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !introFinished) finishIntro()
 })
@@ -394,6 +412,7 @@ const SLIDE_X = 200
 const SLIDE_DUR = 1.2
 document.documentElement.style.setProperty('--slide-dur', SLIDE_DUR + 's')
 let slideStartTime = 0
+let slideDuration = SLIDE_DUR // of the running slide: 0 under reduced motion
 let slideDir = 0 // 1 = entering, -1 = exiting, 0 = idle
 let slideSection = null // section currently sliding in or out
 let activeSection = null // section currently open
@@ -441,16 +460,21 @@ function openSection(name) {
   hideReadout()
   stopDrift()
   activeSection = section
-  slideSection = section
-  slideDir = 1
-  slideStartTime = clock.getElapsedTime()
+  startSlide(section, 1)
   setLabelsVisible(false)
   document.documentElement.classList.add('is-section-open')
   setSectionAxis(section)
   section.el.classList.remove('is-revealed')
   if (section.figure) resetFigure(section.figure)
-  section.panel.open()
-  if (section.typed) {
+  setSheetModal(section)
+  section.panel.open() // remembers the focused menu button, focuses the panel
+  // The menu is behind the panel: out of the tab order until it closes.
+  navEl.inert = true
+  if (reduceMotion()) {
+    section.heading.classList.add('is-typed')
+    section.el.classList.add('is-revealed')
+    if (section.figure) revealFigure(section.figure)
+  } else if (section.typed) {
     section.heading.classList.remove('is-typed')
     section.timers.push(setTimeout(() => {
       section.cancelTyping = typeInto(section.heading, {
@@ -473,11 +497,27 @@ function closeSection(section) {
   section.timers.length = 0
   if (section.cancelTyping) section.cancelTyping()
   section.cancelTyping = null
-  slideSection = section
-  slideDir = -1
-  slideStartTime = clock.getElapsedTime()
+  section.el.removeAttribute('aria-modal')
+  navEl.inert = false
+  startSlide(section, -1)
   setLabelsVisible(true)
   document.documentElement.classList.remove('is-section-open')
+}
+
+function startSlide(section, dir) {
+  slideSection = section
+  slideDir = dir
+  slideStartTime = clock.getElapsedTime()
+  slideDuration = reduceMotion() ? 0 : SLIDE_DUR
+  // The CSS visibility delays follow the slide.
+  rootStyle.setProperty('--slide-dur', slideDuration + 's')
+}
+
+// Compact sections are full-screen sheets: modal for assistive technology.
+// Desktop side panels leave the city visible beside them: not modal.
+function setSheetModal(section) {
+  if (isCompactNow()) section.el.setAttribute('aria-modal', 'true')
+  else section.el.removeAttribute('aria-modal')
 }
 
 // Desktop panels slide in sideways while the city slides and shrinks ('x');
@@ -533,6 +573,10 @@ function hideFigure(figure) {
 
 function revealFigure(figure) {
   figure.classList.add('is-shown')
+  if (reduceMotion()) {
+    figure.classList.add('is-revealed') // the stylesheet unclips the image
+    return
+  }
   const img = figure.querySelector('img')
   const reveal = () => {
     if (!figure.classList.contains('is-shown') || figure.classList.contains('is-revealed')) return
@@ -573,7 +617,7 @@ function openInfoPanel(extra) {
 
   if (infoArticle) infoArticle.classList.remove('is-active')
   const article = infoArticles.get(extra.label)
-  const heading = article.querySelector('h2')
+  const heading = article.querySelector('h3')
   const figure = article.querySelector('.info-figure')
   infoArticle = article
   infoFigure = figure
@@ -586,6 +630,14 @@ function openInfoPanel(extra) {
   // Fade-in plus the grace period.
   clickBlockUntil = performance.now() + INFO_FADE * 1000 + CLICK_GRACE_MS
 
+  infoPositionDirty = true
+
+  if (reduceMotion()) {
+    heading.classList.add('is-typed')
+    article.classList.add('is-revealed')
+    revealFigure(figure)
+    return
+  }
   cancelInfoTyping = typeInto(heading, {
     msPerChar: 30,
     onDone: () => {
@@ -607,8 +659,13 @@ function onInfoPanelClosed() {
 }
 
 // Desktop only: the card sits beside the buildings. Compact uses a sheet (CSS).
+// Not per frame: on open, on resize (infoPositionDirty) and while the project
+// camera moves; the camera is static otherwise.
+let infoPositionDirty = false
 function updateInfoPanelPosition() {
+  infoPositionDirty = false
   if (!infoPanel.isOpen() || !infoTarget || isCompactNow()) return
+  camera.updateMatrixWorld() // the camera may have moved since the last render
   const pw = window.innerWidth * 0.43
   const ph = window.innerHeight * 0.66
   const GAP = 30
@@ -618,7 +675,7 @@ function updateInfoPanelPosition() {
   infoVec3.project(camera)
   const sx = (infoVec3.x * 0.5 + 0.5) * window.innerWidth
 
-  const projTarget = glowTargets.find(t => t.label === 'Projects')
+  const projTarget = projectsTarget
   let px = sx
   if (projTarget) {
     infoVec3.set(projTarget.centroid.x, projTarget.height * 0.5, -projTarget.centroid.z)
@@ -651,6 +708,7 @@ function openProjectMode() {
   projectActive = true
   projectAnimDir = 1
   projectAnimStart = clock.getElapsedTime()
+  projectAnimDur = reduceMotion() ? 0 : PROJ_DUR
 
   setLabelsVisible(false)
   for (const l of extraLabels) l.el.classList.add('is-visible')
@@ -660,12 +718,14 @@ function openProjectMode() {
   // focus moves to the first project name and returns to the menu on close.
   projectReturnFocus = navEl.contains(document.activeElement) ? document.activeElement : null
   navEl.hidden = true
+  navEl.inert = true
   if (projectReturnFocus) projectList.querySelector('button').focus({ preventScroll: true })
   projHeading.classList.remove('is-typed')
-  cancelProjTyping = typeInto(projHeading, { msPerChar: 30 })
+  if (reduceMotion()) projHeading.classList.add('is-typed')
+  else cancelProjTyping = typeInto(projHeading, { msPerChar: 30 })
 
   // Measured now: the buildings have their full height after the intro.
-  projectBox.setFromObject(glowTargets.find(t => t.label === 'Projects').mesh)
+  projectBox.setFromObject(projectsTarget.mesh)
   for (const extra of projectExtras) projectBox.expandByObject(extra.mesh)
 
   projCamA.copy(camera.position)
@@ -714,6 +774,7 @@ function closeProjectMode() {
   projectActive = false
   projectAnimDir = -1
   projectAnimStart = clock.getElapsedTime()
+  projectAnimDur = reduceMotion() ? 0 : PROJ_DUR
   if (infoPanel.isOpen()) infoPanel.close()
 
   projCamA.copy(camera.position)
@@ -729,6 +790,7 @@ function closeProjectMode() {
   const focusInBar = projectBar.contains(document.activeElement)
   projectBar.classList.remove('is-open')
   navEl.hidden = false
+  navEl.inert = false
   if (focusInBar && projectReturnFocus && projectReturnFocus.isConnected) {
     projectReturnFocus.focus({ preventScroll: true })
   } else if (projectBar.contains(document.activeElement)) {
@@ -746,6 +808,7 @@ const PROJ_DUR = 1.0
 let projectActive = false
 let projectAnimDir = 0 // 1=entering, -1=exiting
 let projectAnimStart = 0
+let projectAnimDur = PROJ_DUR // of the running move: 0 under reduced motion
 const projCamA = new THREE.Vector3()
 const projCamB = new THREE.Vector3()
 const projLookA = new THREE.Vector3()
@@ -766,6 +829,7 @@ const extraLabels = []
 
 const projectBar = document.getElementById('project-bar')
 const projHeading = projectBar.querySelector('h2')
+const projectsTarget = glowTargets.find(t => t.label === 'Projects')
 let cancelProjTyping = null
 let projectReturnFocus = null
 projectBar.querySelector('[data-close]').addEventListener('click', closeProjectMode)
@@ -827,6 +891,16 @@ const overlayMat = new THREE.ShaderMaterial({
 const overlayGeo = new THREE.PlaneGeometry(2, 2)
 overlayQuad = new THREE.Mesh(overlayGeo, overlayMat)
 overlayScene.add(overlayQuad)
+
+// The wave runs once: its GPU resources go when the intro is finished.
+function disposeWave() {
+  if (!targetA) return
+  targetA.dispose()
+  targetB.dispose()
+  overlayGeo.dispose()
+  overlayMat.dispose()
+  targetA = targetB = overlayQuad = overlayScene = null
+}
 
 const raycaster = new THREE.Raycaster()
 const pointer = new THREE.Vector2()
@@ -1010,8 +1084,7 @@ renderer.domElement.addEventListener('click', e => {
 const clock = new THREE.Clock()
 
 // Seen this session or reduced motion: start in the finished state, fading in.
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-if (shouldSkipIntro({ storage: introStorage, reducedMotion })) {
+if (shouldSkipIntro({ storage: introStorage, reducedMotion: reduceMotion() })) {
   finishIntro()
   document.documentElement.classList.add('is-fading-in')
 } else {
@@ -1024,7 +1097,6 @@ if (shouldSkipIntro({ storage: introStorage, reducedMotion })) {
 // scene is at rest; anything else stops it at once (stopDrift).
 
 const drift = createDrift()
-const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 const UP = new THREE.Vector3(0, 1, 0)
 const driftVec = new THREE.Vector3()
 let driftApplied = false // the camera is currently off home by a drift
@@ -1045,7 +1117,7 @@ function stopDrift() {
 }
 
 function updateDrift() {
-  if (!sceneAtRest() || motionQuery.matches) {
+  if (!sceneAtRest() || reduceMotion()) {
     stopDrift()
     return
   }
@@ -1064,26 +1136,22 @@ function updateDrift() {
   driftApplied = angle !== 0
 }
 
-function progress(elapsed, phaseIdx) {
-  return Math.min(1, Math.max(0, (elapsed - PHASE.start[phaseIdx]) / PHASE.dur[phaseIdx]))
-}
-
 function animate() {
   requestAnimationFrame(animate)
   const elapsed = clock.getElapsedTime()
 
   // edges fade in (fixed time); finishIntro() sets the final opacity itself
   if (!introFinished) {
-    if (elapsed >= PHASE.start[PHASES.EDGES] && elapsed < phaseEnd(PHASES.EDGES)) {
-      const p = progress(elapsed, PHASES.EDGES)
+    if (elapsed >= EDGES_START && elapsed < EDGES_START + EDGES_DUR) {
+      const p = (elapsed - EDGES_START) / EDGES_DUR
       if (allBuildings.length > 0) allBuildings[0].line.material.opacity = p
-    } else if (elapsed >= phaseEnd(PHASES.EDGES)) {
+    } else if (elapsed >= EDGES_START + EDGES_DUR) {
       if (allBuildings.length > 0) allBuildings[0].line.material.opacity = 1
     }
   }
 
   // phase 2+: snapshot 20% + state machine
-  if (!introFinished && elapsed >= PHASE.start[PHASES.SAMPLE_20]) {
+  if (!introFinished && elapsed >= STATE_MACHINE_START) {
     for (const b of allBuildings) {
       if (b.colorPhase === 2) b.material.color.copy(b.baseColor)
     }
@@ -1135,13 +1203,13 @@ function animate() {
     if (st === 5) {
       for (const b of allBuildings) {
         const start = stStart + b.extrudeDelay
-        const p = elapsed <= start ? 0 : Math.min(1, (elapsed - start) / PHASE.dur[PHASES.EXTRUDE])
+        const p = elapsed <= start ? 0 : Math.min(1, (elapsed - start) / EXTRUDE_DUR)
         b.mesh.scale.z = p
         b.line.scale.z = p
       }
       for (const target of glowTargets) {
         const start = stStart + target.extrudeDelay
-        const p = elapsed <= start ? 0 : Math.min(1, (elapsed - start) / PHASE.dur[PHASES.EXTRUDE])
+        const p = elapsed <= start ? 0 : Math.min(1, (elapsed - start) / EXTRUDE_DUR)
         for (const g of target.glows) g.mesh.scale.z = p
       }
       if (elapsed - stStart >= 3.2) {
@@ -1197,14 +1265,14 @@ function animate() {
 
   // slide scene for side panels
   if (slideDir !== 0) {
-    const t = Math.min(1, (elapsed - slideStartTime) / SLIDE_DUR)
+    const t = slideDuration > 0 ? Math.min(1, (elapsed - slideStartTime) / slideDuration) : 1
     applySlide(slideSection, slideDir, easeInOutQuad(t), t)
     if (t >= 1) finishSlide()
   }
 
   // project mode camera zoom (and view offset, compact)
   if (projectAnimDir !== 0) {
-    const t = Math.min(1, (elapsed - projectAnimStart) / PROJ_DUR)
+    const t = projectAnimDur > 0 ? Math.min(1, (elapsed - projectAnimStart) / projectAnimDur) : 1
     const et = easeInOutQuad(t)
     camera.position.lerpVectors(projCamA, projCamB, et)
     projLook.lerpVectors(projLookA, projLookB, et)
@@ -1218,7 +1286,7 @@ function animate() {
   }
 
   updateDrift()
-  updateInfoPanelPosition()
+  if (infoPositionDirty || projectAnimDir !== 0) updateInfoPanelPosition()
 
   if (st < 9) {
     if (overlayActive && overlayQuad) {
@@ -1230,8 +1298,9 @@ function animate() {
     return
   }
 
-  // post-animation: glow pulse, hover, bounce
-  const t = Math.sin(elapsed * 2) * 0.5 + 0.5
+  // post-animation: glow pulse, hover, bounce (static under reduced motion)
+  const still = reduceMotion()
+  const t = still ? 0.5 : Math.sin(elapsed * 2) * 0.5 + 0.5
 
   for (const target of glowTargets) {
     const isHovered = !projectActive && hovered.has(target)
@@ -1272,11 +1341,11 @@ function animate() {
   }
   // extra labels bounce
   for (const l of extraLabels) {
-    l.label.position.y = l.baseY + Math.sin(elapsed * 1.5) * 2
+    l.label.position.y = l.baseY + (still ? 0 : Math.sin(elapsed * 1.5) * 2)
   }
 
   for (const l of labels) {
-    const bounce = Math.sin(elapsed * 1.5 + l.target.centroid.x) * 4
+    const bounce = still ? 0 : Math.sin(elapsed * 1.5 + l.target.centroid.x) * 4
     l.label.position.y = l.baseY + bounce
   }
 
@@ -1284,3 +1353,6 @@ function animate() {
   labelRenderer.render(scene, camera)
 }
 animate()
+// The first frame ran: from now on a runtime error no longer switches the page
+// to the plain fallback (index.html <head> script).
+window.__appReady = true

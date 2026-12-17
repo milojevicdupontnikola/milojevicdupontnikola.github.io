@@ -2,6 +2,8 @@ import json
 import geopandas as gpd
 
 df = gpd.read_file("footprints.geojson")
+# The site only reads `id` and `year`; drop every other column.
+df = df[["id", "year", "geometry"]]
 centroid = df.geometry.centroid.unary_union.centroid
 df.geometry = df.geometry.translate(xoff=-centroid.x, yoff=-centroid.y)
 
