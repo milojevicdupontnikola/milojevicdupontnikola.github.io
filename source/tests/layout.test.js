@@ -8,9 +8,14 @@ test.each([
 ])('isCompact(%i,%i) = %s', (w, h, want) => expect(isCompact(w, h)).toBe(want))
 
 import { readFileSync } from 'node:fs'
-import { COMPACT_QUERY } from '../src/layout.js'
+import { COMPACT_QUERY, SIDE_SHEET_QUERY } from '../src/layout.js'
 
 test('style.css uses the same compact media query as the JS', () => {
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
   expect(css).toContain(`@media ${COMPACT_QUERY} {`)
+})
+
+test('style.css uses the same side-sheet media query as the JS', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
+  expect(css).toContain(`@media ${SIDE_SHEET_QUERY} {`)
 })

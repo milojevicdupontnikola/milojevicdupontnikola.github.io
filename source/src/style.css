@@ -10,6 +10,7 @@
 :root {
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   --slide-dur: 1.2s; /* overwritten from main.js SLIDE_DUR */
+  --info-fade: 0.4s; /* overwritten from main.js INFO_FADE */
   --body-size: clamp(13px, 1.1vw, 14px);
   --close-size: 13px;
   --heading-size: clamp(15px, 1.8vw, 20px);
@@ -124,6 +125,24 @@ ul { list-style: none; }
 .building-label:not(.is-visible) { pointer-events: none; }
 .building-label--extra { font-size: 16px; cursor: auto; pointer-events: none; }
 .building-label--extra.is-visible { opacity: 1; }
+
+/* Construction year of the building under the pointer (main.js positions it) */
+#year-readout {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 15;
+  padding: 2px 6px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#year-readout[hidden] { display: none; }
 
 /* --- Shared panel pieces --- */
 
@@ -288,9 +307,9 @@ ul { list-style: none; }
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.4s, visibility 0s linear 0.4s;
+  transition: opacity var(--info-fade), visibility 0s linear var(--info-fade);
 }
-#info-panel.is-open { opacity: 1; visibility: visible; transition: opacity 0.4s; }
+#info-panel.is-open { opacity: 1; visibility: visible; transition: opacity var(--info-fade); }
 #info-panel:focus { outline: none; }
 #info-panel article { display: none; }
 #info-panel article.is-active { display: block; }
@@ -545,7 +564,7 @@ ul { list-style: none; }
   #project-bar.is-open { opacity: 1; transition: opacity 0.3s; }
   /* Covered by the info sheet: hidden once the sheet is in (no ghosting
      through it), back at once when the sheet closes. */
-  .is-info-open #project-bar.is-open { visibility: hidden; transition: opacity 0.3s, visibility 0s linear 0.4s; }
+  .is-info-open #project-bar.is-open { visibility: hidden; transition: opacity 0.3s, visibility 0s linear var(--info-fade); }
   #project-bar h2 { position: static; font-size: 16px; margin-bottom: 4px; }
   #project-bar .project-list,
   #project-bar .project-list:not(:focus-within) {
@@ -567,9 +586,9 @@ ul { list-style: none; }
     background: rgba(0, 0, 0, 0.92);
     border-top: 1px solid rgba(255, 255, 255, 0.25);
     transform: translateY(24px);
-    transition: opacity 0.4s, transform 0.4s, visibility 0s linear 0.4s;
+    transition: opacity var(--info-fade), transform var(--info-fade), visibility 0s linear var(--info-fade);
   }
-  #info-panel.is-open { pointer-events: auto; transform: none; transition: opacity 0.4s, transform 0.4s; }
+  #info-panel.is-open { pointer-events: auto; transform: none; transition: opacity var(--info-fade), transform var(--info-fade); }
   #info-panel article.is-active {
     height: 100%;
     overflow-y: auto;
