@@ -9,9 +9,11 @@ export function createPanel(el, { side, onClosed, canClose = () => true } = {}) 
   el.setAttribute('role', 'dialog')
   el.tabIndex = -1
   if (side) el.dataset.side = side
-  if (!el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby')) {
-    const heading = el.querySelector('h2[id]')
-    if (heading) el.setAttribute('aria-labelledby', heading.id)
+  // A static name: the heading types in, so pointing aria-labelledby at it
+  // would give a partial name while it types.
+  if (!el.hasAttribute('aria-label')) {
+    const heading = el.querySelector('h2')
+    if (heading) el.setAttribute('aria-label', heading.textContent.trim())
   }
 
   let isOpen = false
@@ -29,6 +31,8 @@ export function createPanel(el, { side, onClosed, canClose = () => true } = {}) 
     if (!isOpen) return
     isOpen = false
     el.classList.remove('is-open')
+    // Before focus moves: the caller may un-hide what focus returns to.
+    if (onClosed) onClosed()
     if (el.contains(document.activeElement)) {
       if (returnFocus && returnFocus !== document.body && returnFocus.isConnected) {
         returnFocus.focus({ preventScroll: true })
@@ -37,7 +41,6 @@ export function createPanel(el, { side, onClosed, canClose = () => true } = {}) 
       }
     }
     returnFocus = null
-    if (onClosed) onClosed()
   }
 
   function requestClose() {

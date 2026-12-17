@@ -7,8 +7,8 @@ import { pixelReveal } from './pixelReveal.js'
 import { typeInto } from './typewriter.js'
 import { createPanel } from './panels.js'
 import { shouldSkipIntro, markIntroSeen, clearIntroSeen } from './introState.js'
-import { homeCamera } from './cameraFit.js'
-import { isCompact } from './layout.js'
+import { homeCamera, fitExtent } from './cameraFit.js'
+import { COMPACT_QUERY, SIDE_SHEET_QUERY } from './layout.js'
 import { nearestTarget } from './pick.js'
 
 // Reading `window.sessionStorage` itself can throw (blocked storage).
@@ -63,14 +63,46 @@ if (homeCamera({ aspect: 16 / 9, fitHalfWidth }).position.some((v, i) => v !== D
   fitHalfWidth = Math.min(fitHalfWidth, Math.hypot(280, 540) * Math.tan(22.5 * Math.PI / 180) * 1.5)
 }
 
+// Compact layout (phones, portrait, short landscape): read from the same media
+// query as style.css so CSS and JS never disagree.
+const compactQuery = window.matchMedia(COMPACT_QUERY)
+const sideSheetQuery = window.matchMedia(SIDE_SHEET_QUERY)
+const isCompactNow = () => compactQuery.matches
+
 // In compact layouts the rendered image is shifted with a view offset so the
 // city's on-screen centre sits at 42% of the viewport height (room for the
-// tagline and menu below). The offset is part of the projection matrix, so
-// raycasting and Vector3.project() stay exact.
+// tagline and menu below). Project mode uses its own offset (projectPose).
+// The offset is part of the projection matrix, so raycasting and
+// Vector3.project() stay exact.
 const COMPACT_CITY_CENTRE = 0.42
-const home = { position: new THREE.Vector3(), lookAt: new THREE.Vector3() }
+const home = { position: new THREE.Vector3(), lookAt: new THREE.Vector3(), offset: new THREE.Vector2() }
 const homeProbe = new THREE.PerspectiveCamera(45, 1, 0.1, 5000)
 const cornerVec = new THREE.Vector3()
+
+// Screen extent of `box` (viewport fractions, y down) seen from `position`
+// looking at `lookAt`, without any view offset.
+function projectedExtent(box, position, lookAt) {
+  homeProbe.aspect = window.innerWidth / window.innerHeight
+  homeProbe.updateProjectionMatrix()
+  homeProbe.position.copy(position)
+  homeProbe.lookAt(lookAt)
+  homeProbe.updateMatrixWorld()
+  const ext = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
+  for (let i = 0; i < 8; i++) {
+    cornerVec.set(
+      i & 1 ? box.max.x : box.min.x,
+      i & 2 ? box.max.y : box.min.y,
+      i & 4 ? box.max.z : box.min.z,
+    ).project(homeProbe)
+    const x = (cornerVec.x + 1) / 2
+    const y = (1 - cornerVec.y) / 2 // 0 = top of the viewport, 1 = bottom
+    ext.left = Math.min(ext.left, x)
+    ext.right = Math.max(ext.right, x)
+    ext.top = Math.min(ext.top, y)
+    ext.bottom = Math.max(ext.bottom, y)
+  }
+  return ext
+}
 
 function updateHome() {
   const w = window.innerWidth
@@ -79,47 +111,42 @@ function updateHome() {
   home.position.fromArray(pose.position)
   home.lookAt.fromArray(pose.lookAt)
   camera.aspect = w / h
-  if (!isCompact(w, h)) {
-    camera.clearViewOffset()
-    return
-  }
-  // Where the city lands vertically when seen from home without an offset.
-  homeProbe.aspect = w / h
-  homeProbe.updateProjectionMatrix()
-  homeProbe.position.copy(home.position)
-  homeProbe.lookAt(home.lookAt)
-  homeProbe.updateMatrixWorld()
-  let top = Infinity
-  let bottom = -Infinity
-  for (let i = 0; i < 8; i++) {
-    cornerVec.set(
-      i & 1 ? cityBox.max.x : cityBox.min.x,
-      i & 2 ? cityBox.max.y : cityBox.min.y,
-      i & 4 ? cityBox.max.z : cityBox.min.z,
-    ).project(homeProbe)
-    const y = (1 - cornerVec.y) / 2 // 0 = top of the viewport, 1 = bottom
-    top = Math.min(top, y)
-    bottom = Math.max(bottom, y)
-  }
-  camera.setViewOffset(w, h, 0, ((top + bottom) / 2 - COMPACT_CITY_CENTRE) * h, w, h)
+  home.offset.set(0, 0)
+  if (!isCompactNow()) return
+  const ext = projectedExtent(cityBox, home.position, home.lookAt)
+  home.offset.y = ((ext.top + ext.bottom) / 2 - COMPACT_CITY_CENTRE) * h
+}
+
+// Shift the rendered image by `offset` (px, positive = left/up).
+function applyViewOffset(offset) {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  camera.aspect = w / h
+  if (offset.x === 0 && offset.y === 0) camera.clearViewOffset()
+  else camera.setViewOffset(w, h, offset.x, offset.y, w, h)
+  camera.updateProjectionMatrix()
 }
 
 function moveCameraHome() {
   camera.position.copy(home.position)
   camera.lookAt(home.lookAt)
+  applyViewOffset(home.offset)
 }
 
 updateHome()
-camera.updateProjectionMatrix()
 moveCameraHome()
 
+// Title and tagline heights for the compact layout (nav row above the tagline,
+// project column below the title). Their full text is always laid out.
+const rootStyle = document.documentElement.style
+function measureTitles() {
+  rootStyle.setProperty('--title-bottom', Math.ceil(titleTop.getBoundingClientRect().bottom) + 'px')
+  rootStyle.setProperty('--tagline-h', Math.ceil(titleBottom.getBoundingClientRect().height) + 'px')
+}
+
 window.addEventListener('resize', () => {
+  measureTitles()
   updateHome()
-  camera.updateProjectionMatrix()
-  // Leave the camera alone under an open panel or project mode; closing goes
-  // to the new home. A project-mode exit already running is retargeted.
-  if (projectAnimDir === -1) projCamB.copy(home.position)
-  if (!activeSection && slideDir === 0 && !projectActive && projectAnimDir === 0) moveCameraHome()
   renderer.setSize(window.innerWidth, window.innerHeight)
   labelRenderer.setSize(window.innerWidth, window.innerHeight)
   const s = new THREE.Vector2()
@@ -128,6 +155,30 @@ window.addEventListener('resize', () => {
   if (targetB) targetB.setSize(s.x, s.y)
   if (overlayQuad) {
     overlayQuad.material.uniforms.uResolution.value.set(s.x, s.y)
+  }
+
+  // Put camera, city and panels in the right state for the new layout.
+  if (projectActive) {
+    // Open or entering: reframe the project buildings. An entry already
+    // running keeps animating, toward the new pose.
+    projectPose(projCamB, projOffB)
+    projOffA.copy(home.offset)
+    if (projectAnimDir === 0) {
+      camera.position.copy(projCamB)
+      camera.lookAt(projLookB)
+      applyViewOffset(projOffB)
+    }
+  } else if (projectAnimDir === -1) {
+    // Exit running: retarget it to the new home.
+    projCamB.copy(home.position)
+    projOffB.copy(home.offset)
+  } else {
+    if (slideDir !== 0) finishSlide()
+    if (activeSection) {
+      setSectionAxis(activeSection)
+      applySlide(activeSection, 1, 1)
+    }
+    moveCameraHome()
   }
 })
 
@@ -168,8 +219,14 @@ for (const target of glowTargets) {
   labels.push({ label, target, el, baseY: yOff })
   // The label is drawn over its building's roof and catches the click there.
   el.addEventListener('click', () => {
-    if (animDone && el.classList.contains('is-visible')) openTarget(target)
+    if (!clicksBlocked() && el.classList.contains('is-visible')) openTarget(target)
   })
+  // The label sits above the canvas: keep its building hovered while the
+  // mouse is on it (the canvas sees a pointerleave).
+  el.addEventListener('pointerenter', e => {
+    if (e.pointerType === 'mouse' && animDone && el.classList.contains('is-visible')) hovered.add(target)
+  })
+  el.addEventListener('pointerleave', () => hovered.delete(target))
 }
 
 function setLabelsVisible(visible) {
@@ -180,6 +237,9 @@ const titleTop = document.getElementById('title-top')
 const titleBottom = document.getElementById('title-bottom')
 const subtitleEl = document.getElementById('subtitle')
 const subtitleLines = subtitleEl.querySelectorAll('[data-sub]')
+measureTitles()
+new ResizeObserver(measureTitles).observe(titleTop)
+new ResizeObserver(measureTitles).observe(titleBottom)
 
 let titleStarted = false
 let titleComplete = false
@@ -328,13 +388,17 @@ let slideStartTime = 0
 let slideDir = 0 // 1 = entering, -1 = exiting, 0 = idle
 let slideSection = null // section currently sliding in or out
 let activeSection = null // section currently open
-const slideCamFrom = new THREE.Vector3() // camera at close; the exit slide eases it to home
+// Canvas and label clicks are ignored until this time (performance.now() ms):
+// set when a panel finishes opening, so one tap never has two effects.
+let clickBlockUntil = 0
+const CLICK_GRACE_MS = 350
 
 function easeInOutQuad(t) {
   return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t
 }
 
-// slideX/scale: where the city moves while the panel is open.
+// slideX/scale: where the city moves while the panel is open (desktop only;
+// in compact the panel is a full-screen sheet and the city stays put).
 // typed: heading types 900ms into the slide, then body and close fade in;
 // otherwise only the close button fades in, at 1300ms.
 const sections = {
@@ -366,6 +430,8 @@ function openSection(name) {
   slideDir = 1
   slideStartTime = clock.getElapsedTime()
   setLabelsVisible(false)
+  document.documentElement.classList.add('is-section-open')
+  setSectionAxis(section)
   section.el.classList.remove('is-revealed')
   if (section.figure) resetFigure(section.figure)
   section.panel.open()
@@ -395,19 +461,57 @@ function closeSection(section) {
   slideSection = section
   slideDir = -1
   slideStartTime = clock.getElapsedTime()
-  slideCamFrom.copy(camera.position)
   setLabelsVisible(true)
+  document.documentElement.classList.remove('is-section-open')
+}
+
+// Desktop panels slide in sideways while the city slides and shrinks ('x');
+// compact sheets slide up and the city stays ('y'). Chosen at open time and
+// stored, so the slide always ends where it started; a resize while open
+// switches the open panel to the new layout's axis (see the resize handler).
+function setSectionAxis(section) {
+  section.axis = isCompactNow() ? 'y' : 'x'
+  section.el.dataset.axis = section.axis
+}
+
+// The slide at eased progress `et` (0..1) in direction `dir` (1 = opening,
+// -1 = closing); `t` is linear progress for the panel's fade.
+function applySlide(section, dir, et, t = et) {
+  const openX = section.axis === 'x' ? section.slideX : 0
+  const openS = section.axis === 'x' ? section.scale : 1
+  const k = dir === 1 ? et : 1 - et // 1 = fully open
+  container.position.x = openX * k
+  container.scale.setScalar(1 + (openS - 1) * k)
+  // --panel-shift: 0 = in place, 1 = fully off-screen (direction set in CSS)
+  section.el.style.setProperty('--panel-shift', String(1 - k))
+  section.el.style.opacity = String(dir === 1 ? t : 1 - t)
+}
+
+// Jump a running slide to its end state.
+function finishSlide() {
+  applySlide(slideSection, slideDir, 1)
+  if (slideDir === 1) clickBlockUntil = performance.now() + CLICK_GRACE_MS
+  slideDir = 0
 }
 
 // --- Image pixel reveal (Contact photo, project images) ---
 
+// Back to the unrevealed state: the stylesheet clips the image fully again.
 function resetFigure(figure) {
   hideFigure(figure)
   figure.classList.remove('is-revealed')
+  figure.querySelector('img').style.clipPath = ''
 }
+
+// Running pixel reveals, stopped when their figure is hidden so a stale
+// reveal never touches the image of a reopened panel.
+const revealTweens = new WeakMap()
 
 function hideFigure(figure) {
   figure.classList.remove('is-shown')
+  const tween = revealTweens.get(figure)
+  if (tween) tween.kill()
+  revealTweens.delete(figure)
   const oldGrid = figure.querySelector('.pixel-reveal-grid')
   if (oldGrid) oldGrid.remove()
 }
@@ -416,9 +520,9 @@ function revealFigure(figure) {
   figure.classList.add('is-shown')
   const img = figure.querySelector('img')
   const reveal = () => {
-    if (!figure.classList.contains('is-shown')) return
+    if (!figure.classList.contains('is-shown') || figure.classList.contains('is-revealed')) return
     figure.classList.add('is-revealed')
-    pixelReveal(figure)
+    revealTweens.set(figure, pixelReveal(figure))
   }
   if (img.complete) reveal()
   else img.addEventListener('load', reveal, { once: true })
@@ -436,6 +540,7 @@ let infoTarget = null
 let infoArticle = null
 let infoFigure = null
 let cancelInfoTyping = null
+let switchingInfo = false
 const infoTimers = []
 const infoVec3 = new THREE.Vector3()
 
@@ -445,7 +550,9 @@ function openInfoPanel(extra) {
   if (projectAnimDir !== 0) return
   if (infoPanel.isOpen()) {
     if (infoTarget === extra) return
+    switchingInfo = true // keeps is-info-open: no flash of the bar under the sheet
     infoPanel.close()
+    switchingInfo = false
   }
   infoTarget = extra
 
@@ -459,7 +566,10 @@ function openInfoPanel(extra) {
   heading.classList.remove('is-typed')
   resetFigure(figure)
   article.classList.add('is-active')
+  document.documentElement.classList.add('is-info-open')
   infoPanel.open()
+  // Fade-in (0.4s, style.css) plus the grace period.
+  clickBlockUntil = performance.now() + 400 + CLICK_GRACE_MS
 
   cancelInfoTyping = typeInto(heading, {
     msPerChar: 30,
@@ -473,6 +583,7 @@ function openInfoPanel(extra) {
 
 function onInfoPanelClosed() {
   infoTarget = null
+  if (!switchingInfo) document.documentElement.classList.remove('is-info-open')
   if (cancelInfoTyping) cancelInfoTyping()
   cancelInfoTyping = null
   for (const t of infoTimers) clearTimeout(t)
@@ -480,8 +591,9 @@ function onInfoPanelClosed() {
   if (infoFigure) hideFigure(infoFigure)
 }
 
+// Desktop only: the card sits beside the buildings. Compact uses a sheet (CSS).
 function updateInfoPanelPosition() {
-  if (!infoPanel.isOpen() || !infoTarget) return
+  if (!infoPanel.isOpen() || !infoTarget || isCompactNow()) return
   const pw = window.innerWidth * 0.43
   const ph = window.innerHeight * 0.66
   const GAP = 30
@@ -522,6 +634,7 @@ function openProjectMode() {
 
   setLabelsVisible(false)
   for (const l of extraLabels) l.el.classList.add('is-visible')
+  document.documentElement.classList.add('is-project-mode')
   projectBar.classList.add('is-open')
   // The project names replace the menu row. Opened from the menu by keyboard:
   // focus moves to the first project name and returns to the menu on close.
@@ -531,25 +644,48 @@ function openProjectMode() {
   projHeading.classList.remove('is-typed')
   cancelProjTyping = typeInto(projHeading, { msPerChar: 30 })
 
-  const building = glowTargets.find(t => t.label === 'Projects')
-  const box = new THREE.Box3().setFromObject(building.mesh)
-  for (const extra of projectExtras) {
-    box.expandByObject(extra.mesh)
-  }
-  const center = box.getCenter(new THREE.Vector3())
-  const size = box.getSize(new THREE.Vector3())
-  const width = Math.max(size.x, size.z)
-  const aspect = window.innerWidth / window.innerHeight
-  const vFov = 45 * Math.PI / 180
-  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect)
-  const d = (width * 1.4) / (2 * Math.tan(hFov / 2))
+  // Measured now: the buildings have their full height after the intro.
+  projectBox.setFromObject(glowTargets.find(t => t.label === 'Projects').mesh)
+  for (const extra of projectExtras) projectBox.expandByObject(extra.mesh)
 
   projCamA.copy(camera.position)
   projLookA.copy(home.lookAt)
-  projLookB.copy(center)
-  const dir = new THREE.Vector3(-200, 320, 450).normalize()
-  projCamB.copy(center).add(dir.multiplyScalar(Math.max(d, 15)))
+  projOffA.copy(home.offset)
+  projectPose(projCamB, projOffB)
+  projLookB.copy(projectBox.getCenter(projCenter))
+}
 
+// Camera position and view offset framing the project buildings for the
+// current viewport. Desktop: as before, no offset. Compact: the buildings
+// fill a region below the title, above the project bar / bottom sheet (top
+// 45% of the screen) or, on short landscape screens, left of the side sheet.
+function projectPose(position, offset) {
+  projectBox.getCenter(projCenter)
+  const size = projectBox.getSize(projSize)
+  const width = Math.max(size.x, size.z)
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const vFov = 45 * Math.PI / 180
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * (w / h))
+  let d = Math.max((width * 1.4) / (2 * Math.tan(hFov / 2)), 15)
+  const dir = isCompactNow() ? PROJ_DIR_COMPACT : PROJ_DIR
+  offset.set(0, 0)
+  if (isCompactNow()) {
+    // Room above the buildings for the title and their two-line labels.
+    const top = (titleTop.getBoundingClientRect().bottom + 44) / h
+    const region = sideSheetQuery.matches
+      ? { left: 0.05, right: 0.47, top, bottom: 0.94 }
+      : { left: 0.06, right: 0.94, top, bottom: 0.45 }
+    // The extent shrinks ~1/distance; a few passes settle the perspective.
+    let fit
+    for (let i = 0; i < 4; i++) {
+      position.copy(projCenter).addScaledVector(dir, d)
+      fit = fitExtent(projectedExtent(projectBox, position, projCenter), region)
+      if (i < 3) d *= fit.scale
+    }
+    offset.set(fit.dx * w, fit.dy * h)
+  }
+  position.copy(projCenter).addScaledVector(dir, d)
 }
 
 function closeProjectMode() {
@@ -561,11 +697,14 @@ function closeProjectMode() {
 
   projCamA.copy(camera.position)
   projLookA.copy(projLookB)
+  projOffA.copy(projOffB)
   projCamB.copy(home.position)
   projLookB.copy(home.lookAt)
+  projOffB.copy(home.offset)
 
   setLabelsVisible(true)
   for (const l of extraLabels) l.el.classList.remove('is-visible')
+  document.documentElement.classList.remove('is-project-mode')
   const focusInBar = projectBar.contains(document.activeElement)
   projectBar.classList.remove('is-open')
   navEl.hidden = false
@@ -590,6 +729,18 @@ const projCamA = new THREE.Vector3()
 const projCamB = new THREE.Vector3()
 const projLookA = new THREE.Vector3()
 const projLookB = new THREE.Vector3()
+const projLook = new THREE.Vector3()
+const projOffA = new THREE.Vector2()
+const projOffB = new THREE.Vector2()
+const projOff = new THREE.Vector2()
+const projCenter = new THREE.Vector3()
+const projSize = new THREE.Vector3()
+const projectBox = new THREE.Box3() // Projects building + project buildings
+// Camera direction from the buildings. The five project buildings stand in an
+// east-west row; compact views it from the south-west and higher, so the row
+// runs diagonally and the labels stack instead of overlapping on a narrow screen.
+const PROJ_DIR = new THREE.Vector3(-200, 320, 450).normalize()
+const PROJ_DIR_COMPACT = new THREE.Vector3(-450, 500, 120).normalize()
 const extraLabels = []
 
 const projectBar = document.getElementById('project-bar')
@@ -693,14 +844,16 @@ function pickAt(clientX, clientY, isTouch) {
   let hits = raycastAt(clientX, clientY)
   if (hits.length === 0 && isTouch) {
     const eligible = eligibleTargets()
-    const candidates = eligible.map((t, i) => {
+    const candidates = []
+    eligible.forEach((t, i) => {
       pickVec.set(t.centroid.x, t.height * 0.5, -t.centroid.z)
       container.localToWorld(pickVec).project(camera)
-      return {
+      if (pickVec.z > 1) return // behind the camera / beyond the far plane
+      candidates.push({
         id: String(i),
         x: (pickVec.x * 0.5 + 0.5) * window.innerWidth,
         y: (-pickVec.y * 0.5 + 0.5) * window.innerHeight,
-      }
+      })
     })
     const id = nearestTarget({ x: clientX, y: clientY }, candidates, 40)
     if (id !== null) hits = [eligible[Number(id)]]
@@ -734,15 +887,25 @@ renderer.domElement.addEventListener('pointerleave', () => {
 let lastPointerType = 'mouse'
 renderer.domElement.addEventListener('pointerdown', e => { lastPointerType = e.pointerType })
 
+// Clicks on the city (canvas, building labels) do nothing during the intro,
+// any slide or camera move, under an open section panel, and just after a
+// panel finished opening. With a project's info panel open, the buildings
+// still visible stay clickable (switching projects); the panel itself takes
+// its own clicks, so none reach the canvas through it.
+function clicksBlocked() {
+  return !animDone || slideDir !== 0 || projectAnimDir !== 0 || activeSection !== null
+    || performance.now() < clickBlockUntil
+}
+
 renderer.domElement.addEventListener('click', e => {
-  if (!animDone || projectAnimDir !== 0 || activeSection) return
+  if (clicksBlocked()) return
   const pointerType = e.pointerType || lastPointerType
   const { target, extra, extraHits } = pickAt(e.clientX, e.clientY, pointerType === 'touch')
   if (target) openTarget(target)
   if (extra) {
     // Clicking the open one while another is also under the pointer switches to it.
     const other = extraHits.find(x => x !== extra)
-    if (extra === infoTarget && other) { infoPanel.close(); openInfoPanel(other) }
+    if (extra === infoTarget && other) openInfoPanel(other)
     else openInfoPanel(extra)
   }
 })
@@ -892,33 +1055,23 @@ function animate() {
   // slide scene for side panels
   if (slideDir !== 0) {
     const t = Math.min(1, (elapsed - slideStartTime) / SLIDE_DUR)
-    const et = easeInOutQuad(t)
-    const section = slideSection
-    const srcX = slideDir === 1 ? 0 : section.slideX
-    const dstX = slideDir === 1 ? section.slideX : 0
-    container.position.x = srcX + (dstX - srcX) * et
-    const srcS = slideDir === 1 ? 1 : section.scale
-    const dstS = slideDir === 1 ? section.scale : 1
-    container.scale.setScalar(srcS + (dstS - srcS) * et)
-    // --panel-shift: 0 = in place, 1 = fully off-screen (direction set in CSS)
-    section.el.style.setProperty('--panel-shift', String(slideDir === 1 ? 1 - et : et))
-    section.el.style.opacity = String(slideDir === 1 ? t : 1 - t)
-    if (slideDir === -1) {
-      // No-op unless a resize moved home while the panel was open.
-      camera.position.lerpVectors(slideCamFrom, home.position, et)
-      camera.lookAt(home.lookAt)
-    }
-    if (t >= 1) slideDir = 0
+    applySlide(slideSection, slideDir, easeInOutQuad(t), t)
+    if (t >= 1) finishSlide()
   }
 
-  // project mode camera zoom
+  // project mode camera zoom (and view offset, compact)
   if (projectAnimDir !== 0) {
     const t = Math.min(1, (elapsed - projectAnimStart) / PROJ_DUR)
     const et = easeInOutQuad(t)
     camera.position.lerpVectors(projCamA, projCamB, et)
-    const look = new THREE.Vector3().lerpVectors(projLookA, projLookB, et)
-    camera.lookAt(look)
-    if (t >= 1) projectAnimDir = 0
+    projLook.lerpVectors(projLookA, projLookB, et)
+    camera.lookAt(projLook)
+    projOff.lerpVectors(projOffA, projOffB, et)
+    applyViewOffset(projOff)
+    if (t >= 1) {
+      if (projectAnimDir === 1) clickBlockUntil = performance.now() + CLICK_GRACE_MS
+      projectAnimDir = 0
+    }
   }
 
   updateInfoPanelPosition()

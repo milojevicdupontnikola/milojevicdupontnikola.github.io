@@ -19,3 +19,20 @@ export function homeCamera({ aspect, fitHalfWidth }) {
   }
   return { position: [0, dist * Math.sin(elev), dist * Math.cos(elev)], lookAt: [0, 0, 0] }
 }
+
+// Fit a projected screen extent into a target region, both given as viewport
+// fractions ({ left, right, top, bottom }, y down). `scale` is the factor for
+// the camera distance (the extent shrinks roughly as 1/distance) and dx/dy the
+// shift, in viewport fractions, that moves the extent's centre onto the
+// region's centre (positive = move the image left/up).
+export function fitExtent(extent, region) {
+  const scale = Math.max(
+    (extent.right - extent.left) / (region.right - region.left),
+    (extent.bottom - extent.top) / (region.bottom - region.top),
+  )
+  return {
+    scale,
+    dx: (extent.left + extent.right) / 2 - (region.left + region.right) / 2,
+    dy: (extent.top + extent.bottom) / 2 - (region.top + region.bottom) / 2,
+  }
+}

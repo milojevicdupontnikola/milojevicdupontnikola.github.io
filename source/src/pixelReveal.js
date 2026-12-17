@@ -5,6 +5,8 @@ function hash(row, col, seed) {
   return raw - Math.floor(raw)
 }
 
+// Returns the running tween (kill() stops it), or undefined if the container
+// has no size.
 export function pixelReveal(container, options = {}) {
   const {
     cellSize = 5,
@@ -57,7 +59,7 @@ export function pixelReveal(container, options = {}) {
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)) }
 
-  gsap.to({}, {
+  return gsap.to({}, {
     duration,
     ease: 'power2.out',
     onUpdate: function () {
@@ -97,8 +99,7 @@ export function pixelReveal(container, options = {}) {
       }
     },
     onComplete: () => {
-      const g = container.querySelector('.pixel-reveal-grid')
-      if (g) g.remove()
+      grid.remove()
       if (img) img.style.clipPath = ''
     },
   })

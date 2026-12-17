@@ -3,14 +3,15 @@
 /* Plex's latin subset has no U+2192; the tagline arrow keeps Noto Sans Math. */
 @import '@fontsource/noto-sans-math/latin-400.css';
 
-/* Desktop layout. Compact rules (Task 5) go in
-   @media (max-width: 767.98px), (orientation: portrait), (max-height: 499.98px) */
+/* Desktop layout first; the compact layout (phones, portrait, short
+   landscape) is the @media block near the end. Its query string must stay
+   identical to COMPACT_QUERY in layout.js (checked by tests/layout.test.js). */
 
 :root {
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   --slide-dur: 1.2s; /* overwritten from main.js SLIDE_DUR */
-  --body-size: 13px;
-  --close-size: clamp(10px, 1.1vw, 13px);
+  --body-size: clamp(13px, 1.1vw, 14px);
+  --close-size: 13px;
   --heading-size: clamp(15px, 1.8vw, 20px);
   --link-color: #88bbff;
 }
@@ -18,7 +19,9 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
 body { color: #fff; font-family: var(--font-mono); }
-canvas { display: block; }
+/* Fixed, so a canvas still sized for the previous orientation never widens
+   the layout viewport on a phone (it would zoom the page out). */
+canvas { display: block; position: fixed; top: 0; left: 0; }
 ul { list-style: none; }
 [hidden] { display: none !important; }
 
@@ -96,7 +99,7 @@ ul { list-style: none; }
 /* --- 3D building labels (CSS2DRenderer) --- */
 
 .label-layer {
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   z-index: 10;
@@ -137,14 +140,16 @@ ul { list-style: none; }
   letter-spacing: 2px;
   cursor: pointer;
   pointer-events: auto;
+  /* Hidden (not focusable or clickable) until its panel is revealed */
   opacity: 0;
-  transition: opacity 0.3s;
+  visibility: hidden;
+  transition: opacity 0.3s, visibility 0s linear 0.3s;
 }
 .close-btn:hover { text-shadow: 0 0 12px rgba(255, 255, 255, 0.5); }
 .close-btn:focus-visible,
 .side-panel a:focus-visible,
 #info-panel a:focus-visible { outline: 1px solid #fff; outline-offset: 4px; }
-.is-revealed .close-btn { opacity: 1; transition: opacity 0.6s; }
+.is-revealed .close-btn { opacity: 1; visibility: visible; transition: opacity 0.6s; }
 
 .panel-body,
 .info-body {
@@ -191,6 +196,8 @@ ul { list-style: none; }
 .side-panel:focus { outline: none; }
 .side-panel[data-side='right'] { right: 0; transform: translateX(calc(var(--panel-shift) * 100%)); }
 .side-panel[data-side='left'] { left: 0; transform: translateX(calc(var(--panel-shift) * -100%)); }
+/* Compact sheets slide up (axis chosen at open time by main.js) */
+.side-panel[data-axis='y'] { transform: translateY(calc(var(--panel-shift) * 100%)); }
 
 .panel-inner {
   padding: 4% 8% 0 8%;
@@ -233,7 +240,7 @@ ul { list-style: none; }
   background: #000;
   border: 1px solid #fff;
   border-radius: 8px;
-  font-size: clamp(12px, 1.4vw, 16px);
+  font-size: clamp(13px, 1.4vw, 16px);
   line-height: 1.4;
   text-align: center;
 }
@@ -270,6 +277,7 @@ ul { list-style: none; }
 }
 #project-bar.is-open h2,
 #project-bar.is-open .close-btn { opacity: 1; }
+#project-bar.is-open .close-btn { visibility: visible; transition: opacity 0.3s; }
 
 /* --- Project info panel (desktop: card beside the buildings + image box) --- */
 
@@ -409,26 +417,199 @@ ul { list-style: none; }
   white-space: nowrap;
 }
 
-/* Compact: both rows always visible, near the bottom above the tagline.
-   Provisional placement; the compact layout proper is Task 5. */
+/* --- Compact layout ---
+   Phones (portrait and landscape), portrait tablets, tall narrow windows.
+   Intro text wraps; the menu row is visible above the tagline; section
+   panels are full-screen sheets sliding up; project mode has a bottom bar and
+   a bottom sheet. --title-bottom and --tagline-h are measured by main.js. */
 @media (max-width: 767.98px), (orientation: portrait), (max-height: 499.98px) {
+  .title-line {
+    left: 0;
+    right: 0;
+    max-width: 92vw;
+    margin: 0 auto;
+    padding: 0;
+    font-size: clamp(16px, 4.6vw, 22px);
+    text-wrap: balance;
+  }
+  /* The project bar takes the bottom of the screen in project mode */
+  .is-project-mode #title-bottom { visibility: hidden; }
+
+  #subtitle {
+    top: 16%;
+    left: 0;
+    right: 0;
+    max-width: 88vw;
+    margin: 0 auto;
+    font-size: 14px;
+    text-align: center;
+    text-wrap: balance;
+    text-shadow: 0 0 2px #000, 0 0 8px #000; /* may cross the city's top edge */
+  }
+
+  .building-label { font-size: 12px; letter-spacing: 2px; -webkit-text-stroke: 2px #000; }
+  .building-label--extra { font-size: 13px; }
+
+  /* Menu row above the tagline; [ skip ] uses the same spot during the intro */
   #nav,
-  .project-list,
-  #nav:not(:focus-within),
-  .project-list:not(:focus-within) {
+  #nav:not(:focus-within) {
     top: auto;
-    bottom: calc(3dvh + 48px + env(safe-area-inset-bottom));
+    bottom: calc(3dvh + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
     width: auto;
     height: auto;
-    padding: 0 4vw;
+    padding: 0 calc(4vw + env(safe-area-inset-right)) 0 calc(4vw + env(safe-area-inset-left));
+    gap: 0 14px;
     overflow: visible;
     clip-path: none;
     white-space: normal;
   }
-  .project-list,
-  .project-list:not(:focus-within) { bottom: calc(24dvh + env(safe-area-inset-bottom)); }
   #nav button,
-  .project-list button { min-height: 44px; }
+  .project-list button { min-height: 44px; letter-spacing: 1px; }
+  #replay-intro { opacity: 0.6; }
+  #skip-intro { bottom: calc(3dvh + var(--tagline-h, 3em) + env(safe-area-inset-bottom)); }
+
+  /* Section panels: full-screen sheets */
+  .side-panel {
+    inset: 0;
+    width: auto;
+    height: auto;
+    background: rgba(0, 0, 0, 0.92);
+  }
+  .side-panel.is-open { pointer-events: auto; }
+  /* Text under a full-screen sheet would ghost through it: hide it once the
+     sheet is up, show it again as soon as the sheet starts closing. */
+  .is-section-open :is(.title-line, #nav) {
+    visibility: hidden;
+    transition: visibility 0s linear var(--slide-dur);
+  }
+  .panel-inner {
+    padding: calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right))
+      calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+    overscroll-behavior: contain;
+    overflow-wrap: break-word;
+  }
+  .side-panel h2,
+  .info-card h2 {
+    font-size: 18px;
+    margin-right: 96px; /* clear of the pinned [ close ] */
+    white-space: normal;
+  }
+  .grid-panel h2 { margin: 0 96px 20px; }
+  .panel-body,
+  .info-body { font-size: 15px; line-height: 1.65; }
+  .contact-figure { width: min(62.5%, 320px); }
+
+  /* [ close ] pinned top-right of every sheet, 44px tall hit area */
+  .side-panel .close-btn,
+  #info-panel .close-btn {
+    position: absolute;
+    top: env(safe-area-inset-top);
+    right: env(safe-area-inset-right);
+    z-index: 1;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 10px;
+    background: #000; /* text scrolls under it */
+  }
+  #info-panel .close-btn { top: 0; }
+  #panel-contact .close-btn { margin: 0; }
+
+  .grid-panel .box-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    gap: 12px;
+  }
+  .box-grid li { padding: 14px 12px; font-size: 15px; }
+
+  /* Project mode: heading, project names and [ close ] at the bottom */
+  #project-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px calc(4vw + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
+      calc(4vw + env(safe-area-inset-left));
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0), #000 32px);
+    opacity: 0;
+    transition: opacity 0.3s, visibility 0s linear 0.3s;
+  }
+  #project-bar.is-open { opacity: 1; transition: opacity 0.3s; }
+  /* Covered by the info sheet: hidden once the sheet is in (no ghosting
+     through it), back at once when the sheet closes. */
+  .is-info-open #project-bar.is-open { visibility: hidden; transition: opacity 0.3s, visibility 0s linear 0.4s; }
+  #project-bar h2 { position: static; font-size: 16px; margin-bottom: 4px; }
+  #project-bar .project-list,
+  #project-bar .project-list:not(:focus-within) {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: 0;
+    gap: 0 14px;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+  #project-bar .close-btn { position: static; transform: none; min-height: 44px; margin: 0; }
+
+  /* Project info: bottom sheet over the lower 55%, image in the text flow */
+  #info-panel {
+    inset: auto 0 0 0;
+    height: 55dvh;
+    background: rgba(0, 0, 0, 0.92);
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
+    transform: translateY(24px);
+    transition: opacity 0.4s, transform 0.4s, visibility 0s linear 0.4s;
+  }
+  #info-panel.is-open { pointer-events: auto; transform: none; transition: opacity 0.4s, transform 0.4s; }
+  #info-panel article.is-active {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: break-word;
+    padding: 20px calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom))
+      calc(20px + env(safe-area-inset-left));
+  }
+  .info-card {
+    position: static;
+    width: auto;
+    height: auto;
+    background: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .info-scroll { height: auto; padding: 0; overflow: visible; }
+  #info-panel .info-figure {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    margin-top: 20px;
+  }
+  #info-panel .info-figure img { width: 100%; }
+}
+
+/* Short landscape phones: project bar and info sheet in the right half, the
+   buildings framed in the left half (main.js projectPose). */
+@media (orientation: landscape) and (max-height: 499.98px) {
+  #project-bar {
+    top: var(--title-bottom, 15dvh);
+    left: 50%;
+    justify-content: center;
+    padding-top: 8px;
+    padding-left: 32px;
+    background: linear-gradient(to right, rgba(0, 0, 0, 0), #000 32px);
+  }
+  #info-panel {
+    inset: var(--title-bottom, 0px) 0 0 50%;
+    height: auto;
+    border-top: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.25);
+    transform: translateX(24px);
+  }
 }
 
 /* Intro skipped at startup: scene and title fade in. */
