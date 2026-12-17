@@ -4,6 +4,8 @@ import { loadBuildings } from './loadBuildings.js'
 import { gsap } from 'gsap'
 import { vertexShader, fragmentShader } from './waveShader.js'
 import { pixelReveal } from './pixelReveal.js'
+import { typeInto } from './typewriter.js'
+import { createPanel } from './panels.js'
 
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0x000000)
@@ -19,11 +21,7 @@ document.body.appendChild(renderer.domElement)
 
 const labelRenderer = new CSS2DRenderer()
 labelRenderer.setSize(window.innerWidth, window.innerHeight)
-labelRenderer.domElement.style.position = 'absolute'
-labelRenderer.domElement.style.top = '0'
-labelRenderer.domElement.style.left = '0'
-labelRenderer.domElement.style.zIndex = '10'
-labelRenderer.domElement.style.pointerEvents = 'none'
+labelRenderer.domElement.classList.add('label-layer')
 document.body.appendChild(labelRenderer.domElement)
 
 window.addEventListener('resize', () => {
@@ -65,19 +63,8 @@ container.add(group)
 const labels = []
 for (const target of glowTargets) {
   const el = document.createElement('div')
+  el.className = 'building-label'
   el.textContent = target.label
-  el.style.color = '#fff'
-  el.style.fontFamily = 'monospace'
-  el.style.fontSize = '14px'
-  el.style.fontWeight = '900'
-  el.style.webkitTextStroke = '2.5px #000'
-  el.style.paintOrder = 'stroke fill'
-  el.style.textShadow = '0 0 20px rgba(0, 0, 0, 0.8)'
-  el.style.letterSpacing = '3px'
-  el.style.textTransform = 'uppercase'
-  el.style.opacity = '0'
-  el.style.cursor = 'pointer'
-  el.style.pointerEvents = 'auto'
 
   const yOff = target.height + 2
   const lx = target.centroid.x
@@ -89,104 +76,28 @@ for (const target of glowTargets) {
   labels.push({ label, target, el, baseY: yOff })
 }
 
-const TITLE_LINE1 = 'Nikola Milojevic-Dupont \u2013 Scientific Consulting'
-const TITLE_LINE2 = 'Geospatial Data + AI  \u2192  Climate + Cities'
-const ARROW_HTML = '<span style="font-family:\'Noto Sans Math\',serif;display:inline-block;transform:translateY(-0.08em)">\u2192</span>'
-
-const TITLE_CLASS = 'position: fixed; left: 50%; transform: translateX(-50%); z-index: 20; text-align: center; font-family: monospace; color: #fff; opacity: 0; pointer-events: none;'
-const LINE_CLASS = 'font-size: clamp(18px, 2.2vw, 22px); font-weight: 700; letter-spacing: 2px; white-space: nowrap; overflow: hidden; min-height: 1.4em;'
-
-const titleLine1 = document.createElement('div')
-titleLine1.style.cssText = TITLE_CLASS + ' top: 3%; ' + LINE_CLASS
-document.body.appendChild(titleLine1)
-
-const titleLine2Div = document.createElement('div')
-titleLine2Div.style.cssText = TITLE_CLASS + ' bottom: 3%; ' + LINE_CLASS
-document.body.appendChild(titleLine2Div)
-
-const SUBTITLES = [
-  'Where sensing our environment produced digital representations...',
-  '...using AI critically to enhance sense-making capabilities...',
-  '...to target action on socio-environmental challenges.',
-]
-const subtitleEl = document.createElement('div')
-subtitleEl.style.cssText = [
-  'position: fixed',
-  'top: 14%',
-  'right: 5%',
-  'z-index: 20',
-  'font-family: monospace',
-  'color: #fff',
-  'font-size: clamp(12px, 1.4vw, 16px)',
-  'font-weight: 700',
-  'letter-spacing: 1px',
-  'opacity: 0',
-  'pointer-events: none',
-  'text-align: right',
-  'overflow: hidden',
-  'white-space: nowrap',
-].join(';') + ';'
-document.body.appendChild(subtitleEl)
-
-const cursorStyle = document.createElement('style')
-cursorStyle.textContent = '@keyframes cur-blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }'
-document.head.appendChild(cursorStyle)
-
-function makeCursor() {
-  const s = document.createElement('span')
-  s.textContent = '\u2588'
-  s.style.animation = 'cur-blink 0.8s step-end infinite'
-  return s
+function setLabelsVisible(visible) {
+  for (const l of labels) l.el.classList.toggle('is-visible', visible)
 }
+
+const titleTop = document.getElementById('title-top')
+const titleBottom = document.getElementById('title-bottom')
+const subtitleEl = document.getElementById('subtitle')
+const subtitleLines = subtitleEl.querySelectorAll('[data-sub]')
 
 let titleStarted = false
 let titleComplete = false
 let titleEndTime = 0
-const titleTimers = []
 
 function runTitleWriter() {
   titleStarted = true
-  titleLine1.style.opacity = '1'
-  titleLine2Div.style.opacity = '1'
-  const txt1 = document.createTextNode('')
-  const cur1 = makeCursor()
-  titleLine1.innerHTML = ''
-  titleLine1.appendChild(txt1)
-  titleLine1.appendChild(cur1)
-  let i = 0
-  const t1 = setInterval(() => {
-    txt1.textContent = TITLE_LINE1.substring(0, i + 1)
-    i++
-    if (i >= TITLE_LINE1.length) {
-      clearInterval(t1)
-      titleLine1.removeChild(cur1)
-      titleLine2Div.innerHTML = ''
-      let j = 0
-      const t2 = setInterval(() => {
-        const soFar = TITLE_LINE2.substring(0, j + 1)
-        const ai = soFar.indexOf('\u2192')
-        let html = ''
-        if (ai >= 0) {
-          html += TITLE_LINE2.substring(0, ai)
-          html += ARROW_HTML
-          html += TITLE_LINE2.substring(ai + 1, j + 1)
-        } else {
-          html += soFar
-        }
-        const cursorHtml = '<span style="animation:cur-blink 0.8s step-end infinite">\u2588</span>'
-        html += cursorHtml
-        titleLine2Div.innerHTML = html
-        j++
-        if (j >= TITLE_LINE2.length) {
-          clearInterval(t2)
-          titleLine2Div.innerHTML = html.replace(cursorHtml, '')
-          titleComplete = true
-        }
-      }, 25)
-      titleTimers.push(t2)
-    }
-  }, 30)
-  titleTimers.push(t1)
+  typeInto(titleTop, {
+    msPerChar: 30,
+    onDone: () => typeInto(titleBottom, {
+      msPerChar: 25,
+      onDone: () => { titleComplete = true },
+    }),
+  })
 }
 
 // animation state machine
@@ -198,26 +109,15 @@ let subTypingDone = false
 let subHoldUntil = 0
 
 function startSubtitle(idx) {
-  if (idx >= SUBTITLES.length) return
+  if (idx >= subtitleLines.length) return
   subIdx = idx
   subTypingDone = false
-  subtitleEl.innerHTML = ''
-  subtitleEl.style.transition = 'opacity 0s'
-  subtitleEl.style.opacity = '1'
-  const txt = document.createTextNode('')
-  const cur = makeCursor()
-  subtitleEl.appendChild(txt)
-  subtitleEl.appendChild(cur)
-  let i = 0
-  const t = setInterval(() => {
-    txt.textContent = SUBTITLES[idx].substring(0, i + 1)
-    i++
-    if (i >= SUBTITLES[idx].length) {
-      clearInterval(t)
-      subtitleEl.removeChild(cur)
-      subTypingDone = true
-    }
-  }, 30)
+  subtitleLines.forEach((p, i) => p.classList.toggle('is-current', i === idx))
+  subtitleEl.classList.add('is-visible')
+  typeInto(subtitleLines[idx], {
+    msPerChar: 30,
+    onDone: () => { subTypingDone = true },
+  })
 }
 
 function startWaveTransition() {
@@ -258,819 +158,165 @@ function startWaveTransition() {
   })
 }
 
-// --- About section ---
+// --- Side panels (About, Contact, Skills, Topics) ---
 
 const SLIDE_X = 200
 const SLIDE_DUR = 1.2
-let aboutActive = false
-let contactActive = false
+document.documentElement.style.setProperty('--slide-dur', SLIDE_DUR + 's')
 let slideStartTime = 0
 let slideDir = 0 // 1 = entering, -1 = exiting, 0 = idle
-let slideTargetX = 0
-let slidePanel = null
-let slidePanelSign = 1 // +1 for right-side panels, -1 for left-side panels
-let aboutTypingDone = false
-let contactTypingDone = false
-let skillsActive = false
+let slideSection = null // section currently sliding in or out
+let activeSection = null // section currently open
 
 function easeInOutQuad(t) {
   return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t
 }
 
-const aboutPanel = document.createElement('div')
-aboutPanel.id = 'about-panel'
-aboutPanel.style.cssText = [
-  'position: fixed',
-  'right: 0',
-  'top: 10%',
-  'width: 44%',
-  'height: 80%',
-  'z-index: 25',
-  'font-family: monospace',
-  'color: #fff',
-  'pointer-events: none',
-  'opacity: 0',
-  'transform: translateX(100%)',
-  'transition: none',
-].join(';') + ';'
-document.body.appendChild(aboutPanel)
-
-const aboutInner = document.createElement('div')
-aboutInner.style.cssText = [
-  'padding: 4% 8% 0 8%',
-  'height: 100%',
-  'overflow-y: auto',
-  'pointer-events: auto',
-  'box-sizing: border-box',
-].join(';') + ';'
-aboutPanel.appendChild(aboutInner)
-
-const aboutHeading = document.createElement('h1')
-aboutHeading.style.cssText = [
-  'font-size: clamp(15px, 1.8vw, 20px)',
-  'font-weight: 700',
-  'letter-spacing: 3px',
-  'text-transform: uppercase',
-  'margin: 0 0 28px 0',
-  'min-height: 1.4em',
-  'overflow: hidden',
-  'white-space: nowrap',
-].join(';') + ';'
-aboutInner.appendChild(aboutHeading)
-
-const aboutBody = document.createElement('div')
-aboutBody.style.cssText = [
-  'font-size: clamp(10px, 1.1vw, 13px)',
-  'line-height: 1.7',
-  'letter-spacing: 0.5px',
-  'opacity: 0',
-].join(';') + ';'
-
-const bodyParagraphs = [
-  'I am a freelancer based in Berlin, Germany.',
-  'I am available for missions in the space of AI, geospatial data, climate change, urban planning \u2013 or an intersection of these topics.',
-  'My expertise includes:',
-  '\u2022 Data science project implementation',
-  '\u2022 Consulting, management, or auditing of AI for Climate projects',
-  '\u2022 Development and delivery of education programs',
-  'My work has broadly investigated the pathway from research to deployment of AI systems for climate action in cities, focusing on narratives, data needs, tool development, and practical deployment considerations. I have particular expertise in geospatial data science, gained, for example, from leading the development of the EUBUCCO building stock dataset (eubucco.com).',
-  'I hold a PhD from the Technical University Berlin and wrote my doctoral dissertation on \u201CGeospatial artificial intelligence for scaling low-carbon planning\u201D under the supervision of Felix Creutzig. I worked for 7 years in Felix Creutzig\u2019s lab at MCC Berlin, now part of the renowned Potsdam Institute for Climate Impact Research (PIK).',
-  'I am also a founding member of Climate Change AI (CCAI), a global non-profit aiming to catalyze impactful work at the intersection of climate change and machine learning, where I have taken on various roles, including chairing the organization\u2019s educational content committee and being a member of its board of directors.',
-]
-for (let i = 0; i < bodyParagraphs.length; i++) {
-  const p = document.createElement('p')
-  p.textContent = bodyParagraphs[i]
-  p.style.margin = '0 0 0.6em 0'
-  if (i >= 3 && i <= 5) p.style.fontWeight = '700'
-  if (i === 6) p.style.marginTop = '1.2em'
-  aboutBody.appendChild(p)
+// slideX/scale: where the city moves while the panel is open.
+// typed: heading types 900ms into the slide, then body and close fade in;
+// otherwise only the close button fades in, at 1300ms.
+const sections = {
+  about: { id: 'panel-about', side: 'right', slideX: -SLIDE_X, scale: 0.8, typed: true },
+  contact: { id: 'panel-contact', side: 'left', slideX: 120, scale: 1.0, typed: true },
+  skills: { id: 'panel-skills', side: 'right', slideX: -SLIDE_X, scale: 0.8, typed: false },
+  topics: { id: 'panel-topics', side: 'left', slideX: SLIDE_X, scale: 0.8, typed: false },
 }
-aboutInner.appendChild(aboutBody)
-
-const closeBtn = document.createElement('span')
-closeBtn.textContent = '[ close ]'
-closeBtn.style.cssText = [
-  'display: inline-block',
-  'margin-top: 6px',
-  'font-size: clamp(10px, 1.1vw, 13px)',
-  'font-weight: 700',
-  'letter-spacing: 2px',
-  'cursor: pointer',
-  'pointer-events: auto',
-  'opacity: 0',
-  'transition: opacity 0.3s',
-].join(';') + ';'
-closeBtn.addEventListener('mouseenter', () => { closeBtn.style.textShadow = '0 0 12px rgba(255,255,255,0.5)' })
-closeBtn.addEventListener('mouseleave', () => { closeBtn.style.textShadow = 'none' })
-aboutInner.appendChild(closeBtn)
-
-closeBtn.addEventListener('click', closeAbout)
-
-function runAboutTypewriter() {
-  aboutBody.style.opacity = '0'
-  closeBtn.style.opacity = '0'
-  aboutTypingDone = false
-  aboutHeading.innerHTML = ''
-  const txt = document.createTextNode('')
-  const cur = makeCursor()
-  aboutHeading.appendChild(txt)
-  aboutHeading.appendChild(cur)
-  let i = 0
-  const word = 'About'
-  const t = setInterval(() => {
-    txt.textContent = word.substring(0, i + 1)
-    i++
-    if (i >= word.length) {
-      clearInterval(t)
-      aboutHeading.removeChild(cur)
-      aboutTypingDone = true
-      aboutBody.style.transition = 'opacity 0.6s'
-      aboutBody.style.opacity = '1'
-      closeBtn.style.transition = 'opacity 0.6s'
-      closeBtn.style.opacity = '1'
-    }
-  }, 30)
+for (const section of Object.values(sections)) {
+  section.el = document.getElementById(section.id)
+  section.heading = section.el.querySelector('h2')
+  section.figure = section.el.querySelector('.reveal-figure')
+  section.timers = []
+  section.cancelTyping = null
+  section.panel = createPanel(section.el, {
+    side: section.side,
+    canClose: () => slideDir === 0,
+    onClosed: () => closeSection(section),
+  })
 }
 
-function runContactTypewriter() {
-  contactBody.style.opacity = '0'
-  contactCloseBtn.style.opacity = '0'
-  contactTypingDone = false
-  contactHeading.innerHTML = ''
-  const txt = document.createTextNode('')
-  const cur = makeCursor()
-  contactHeading.appendChild(txt)
-  contactHeading.appendChild(cur)
-  let i = 0
-  const word = 'Contact'
-  const t = setInterval(() => {
-    txt.textContent = word.substring(0, i + 1)
-    i++
-    if (i >= word.length) {
-      clearInterval(t)
-      contactHeading.removeChild(cur)
-      contactTypingDone = true
-      contactBody.style.transition = 'opacity 0.6s'
-      contactBody.style.opacity = '1'
-      setTimeout(() => pixelReveal(contactImgWrapper), 500)
-      contactCloseBtn.style.transition = 'opacity 0.6s'
-      contactCloseBtn.style.opacity = '1'
-    }
-  }, 30)
-}
-
-function openAbout() {
-  if (aboutActive || contactActive || skillsActive || topicsActive || slideDir !== 0 || projectActive || projectAnimDir !== 0) return
-  aboutActive = true
+function openSection(name) {
+  const section = sections[name]
+  if (activeSection || slideDir !== 0 || projectActive || projectAnimDir !== 0) return
+  activeSection = section
+  slideSection = section
   slideDir = 1
-  slideTargetX = -SLIDE_X
-  slidePanel = aboutPanel
-  slidePanelSign = 1
   slideStartTime = clock.getElapsedTime()
-  for (const l of labels) {
-    l.el.style.opacity = '0'
+  setLabelsVisible(false)
+  section.el.classList.remove('is-revealed')
+  if (section.figure) resetFigure(section.figure)
+  section.panel.open()
+  if (section.typed) {
+    section.heading.classList.remove('is-typed')
+    section.timers.push(setTimeout(() => {
+      section.cancelTyping = typeInto(section.heading, {
+        msPerChar: 30,
+        onDone: () => {
+          section.el.classList.add('is-revealed')
+          if (section.figure) section.timers.push(setTimeout(() => revealFigure(section.figure), 500))
+        },
+      })
+    }, 900))
+  } else {
+    section.timers.push(setTimeout(() => section.el.classList.add('is-revealed'), 1300))
   }
-  aboutPanel.style.opacity = '1'
-  aboutHeading.innerHTML = ''
-  aboutBody.style.opacity = '0'
-  closeBtn.style.opacity = '0'
-  setTimeout(() => runAboutTypewriter(), 900)
 }
 
-function closeAbout() {
-  if (!aboutActive || slideDir !== 0) return
-  aboutActive = false
+// Called by the panel after its close button or Esc closed it.
+function closeSection(section) {
+  activeSection = null
+  for (const t of section.timers) clearTimeout(t)
+  section.timers.length = 0
+  if (section.cancelTyping) section.cancelTyping()
+  section.cancelTyping = null
+  slideSection = section
   slideDir = -1
   slideStartTime = clock.getElapsedTime()
-  for (const l of labels) {
-    l.el.style.opacity = '0.95'
-  }
+  setLabelsVisible(true)
 }
 
-// --- Construction banner ---
+// --- Image pixel reveal (Contact photo, project images) ---
 
-const constructionBanner = document.createElement('div')
-constructionBanner.style.cssText = [
-  'position: fixed',
-  'bottom: 24px',
-  'left: 24px',
-  'z-index: 20',
-  'font-family: monospace',
-  'font-size: clamp(12px, 1.4vw, 16px)',
-  'font-weight: 700',
-  'color: #000',
-  'background: #fff',
-  'padding: 10px 18px',
-  'line-height: 1',
-  'pointer-events: none',
-  '-webkit-mask-image: linear-gradient(to right, transparent 0px, black 8px calc(100% - 8px), transparent 100%), linear-gradient(to bottom, transparent 0px, black 8px calc(100% - 8px), transparent 100%)',
-  '-webkit-mask-composite: intersect',
-  'mask-image: linear-gradient(to right, transparent 0px, black 8px calc(100% - 8px), transparent 100%), linear-gradient(to bottom, transparent 0px, black 8px calc(100% - 8px), transparent 100%)',
-  'mask-composite: intersect',
-].join(';') + ';'
-constructionBanner.textContent = '\u{1F6A7} website under construction'
-document.body.appendChild(constructionBanner)
+function resetFigure(figure) {
+  hideFigure(figure)
+  figure.classList.remove('is-revealed')
+}
 
-// --- Contact section ---
-
-const contactPanel = document.createElement('div')
-contactPanel.id = 'contact-panel'
-contactPanel.style.cssText = [
-  'position: fixed',
-  'left: 0',
-  'top: 10%',
-  'width: 44%',
-  'height: 80%',
-  'z-index: 25',
-  'font-family: monospace',
-  'color: #fff',
-  'pointer-events: none',
-  'opacity: 0',
-  'transform: translateX(-100%)',
-  'transition: none',
-].join(';') + ';'
-document.body.appendChild(contactPanel)
-
-const contactInner = document.createElement('div')
-contactInner.style.cssText = [
-  'padding: 4% 8% 0 8%',
-  'height: 100%',
-  'overflow-y: auto',
-  'pointer-events: auto',
-  'box-sizing: border-box',
-].join(';') + ';'
-contactPanel.appendChild(contactInner)
-
-const contactHeading = document.createElement('h1')
-contactHeading.style.cssText = [
-  'font-size: clamp(15px, 1.8vw, 20px)',
-  'font-weight: 700',
-  'letter-spacing: 3px',
-  'text-transform: uppercase',
-  'margin: 0 0 28px 0',
-  'min-height: 1.4em',
-  'overflow: hidden',
-  'white-space: nowrap',
-].join(';') + ';'
-contactInner.appendChild(contactHeading)
-
-const contactBody = document.createElement('div')
-contactBody.style.cssText = [
-  'font-size: clamp(10px, 1.1vw, 13px)',
-  'line-height: 1.7',
-  'letter-spacing: 0.5px',
-  'opacity: 0',
-].join(';') + ';'
-contactBody.textContent = 'milojevicdupont (at) pm.me'
-contactInner.appendChild(contactBody)
-
-const contactImgWrapper = document.createElement('div')
-contactImgWrapper.style.cssText = [
-  'display: block',
-  'width: 62.5%',
-  'margin-top: 28px',
-  'position: relative',
-  'overflow: hidden',
-  '-webkit-mask-image: linear-gradient(to right, transparent 0px, black 20px calc(100% - 20px), transparent 100%), linear-gradient(to bottom, transparent 0px, black 20px calc(100% - 20px), transparent 100%)',
-  '-webkit-mask-composite: intersect',
-  'mask-image: linear-gradient(to right, transparent 0px, black 20px calc(100% - 20px), transparent 100%), linear-gradient(to bottom, transparent 0px, black 20px calc(100% - 20px), transparent 100%)',
-  'mask-composite: intersect',
-].join(';') + ';'
-
-const contactImg = document.createElement('img')
-contactImg.src = 'imgs/profile.webp'
-contactImg.style.cssText = [
-  'display: block',
-  'width: 100%',
-  'opacity: 1',
-  'clip-path: inset(0 0 100% 0)',
-].join(';') + ';'
-contactImg.alt = 'Profile photo'
-contactImgWrapper.appendChild(contactImg)
-contactInner.appendChild(contactImgWrapper)
-
-const contactCloseBtn = document.createElement('span')
-contactCloseBtn.textContent = '[ close ]'
-contactCloseBtn.style.cssText = [
-  'display: inline-block',
-  'margin-top: 24px',
-  'font-size: clamp(10px, 1.1vw, 13px)',
-  'font-weight: 700',
-  'letter-spacing: 2px',
-  'cursor: pointer',
-  'pointer-events: auto',
-  'opacity: 0',
-  'transition: opacity 0.3s',
-].join(';') + ';'
-contactCloseBtn.addEventListener('mouseenter', () => { contactCloseBtn.style.textShadow = '0 0 12px rgba(255,255,255,0.5)' })
-contactCloseBtn.addEventListener('mouseleave', () => { contactCloseBtn.style.textShadow = 'none' })
-contactCloseBtn.addEventListener('click', closeContact)
-contactInner.appendChild(contactCloseBtn)
-
-function openContact() {
-  if (contactActive || aboutActive || skillsActive || topicsActive || slideDir !== 0 || projectActive || projectAnimDir !== 0) return
-  contactActive = true
-  slideDir = 1
-  slideTargetX = 120
-  slidePanel = contactPanel
-  slidePanelSign = -1
-  slideStartTime = clock.getElapsedTime()
-  for (const l of labels) {
-    l.el.style.opacity = '0'
-  }
-  contactPanel.style.opacity = '1'
-  contactHeading.innerHTML = ''
-  contactBody.style.opacity = '0'
-  contactImg.style.clipPath = 'inset(0 0 100% 0)'
-  const oldGrid = contactImgWrapper.querySelector('.pixel-reveal-grid')
+function hideFigure(figure) {
+  figure.classList.remove('is-shown')
+  const oldGrid = figure.querySelector('.pixel-reveal-grid')
   if (oldGrid) oldGrid.remove()
-  contactCloseBtn.style.opacity = '0'
-  setTimeout(() => runContactTypewriter(), 900)
 }
 
-function closeContact() {
-  if (!contactActive || slideDir !== 0) return
-  contactActive = false
-  slideDir = -1
-  slideStartTime = clock.getElapsedTime()
-  for (const l of labels) {
-    l.el.style.opacity = '0.95'
+function revealFigure(figure) {
+  figure.classList.add('is-shown')
+  const img = figure.querySelector('img')
+  const reveal = () => {
+    if (!figure.classList.contains('is-shown')) return
+    figure.classList.add('is-revealed')
+    pixelReveal(figure)
   }
+  if (img.complete) reveal()
+  else img.addEventListener('load', reveal, { once: true })
 }
 
-// --- Skills section ---
+// --- Project info panels ---
 
-const skillsPanel = document.createElement('div')
-skillsPanel.style.cssText = [
-  'position: fixed',
-  'right: 0',
-  'top: 10%',
-  'width: 44%',
-  'height: 80%',
-  'z-index: 25',
-  'font-family: monospace',
-  'color: #fff',
-  'pointer-events: none',
-  'opacity: 0',
-  'transform: translateX(100%)',
-  'transition: none',
-].join(';') + ';'
-document.body.appendChild(skillsPanel)
-
-const skillsInner = document.createElement('div')
-skillsInner.style.cssText = [
-  'padding: 4% 8% 0 8%',
-  'height: 100%',
-  'overflow-y: auto',
-  'pointer-events: auto',
-  'box-sizing: border-box',
-  'display: flex',
-  'flex-direction: column',
-].join(';') + ';'
-skillsPanel.appendChild(skillsInner)
-
-const skillsHeading = document.createElement('h1')
-skillsHeading.textContent = 'SKILLS'
-skillsHeading.style.cssText = [
-  'font-size: clamp(15px, 1.8vw, 20px)',
-  'font-weight: 700',
-  'letter-spacing: 3px',
-  'text-transform: uppercase',
-  'text-align: center',
-  'margin: 0 0 28px 0',
-  'min-height: 1.4em',
-].join(';') + ';'
-skillsInner.appendChild(skillsHeading)
-
-const skillsGrid = document.createElement('div')
-skillsGrid.style.cssText = [
-  'display: grid',
-  'grid-template-columns: 1fr 1fr',
-  'gap: 16px',
-  'flex: 1',
-  'align-content: center',
-].join(';') + ';'
-
-const skillNames = [
-  'Applied Machine\nLearning',
-  'Geospatial Data\nEngineering',
-  'Desk Research /\nWriting',
-  'Education',
-  'Project\nManagement',
-  'Design',
-]
-for (const name of skillNames) {
-  const box = document.createElement('div')
-  box.textContent = name
-  box.style.cssText = [
-    'background: #000',
-    'border: 1px solid #fff',
-    'border-radius: 8px',
-    'padding: 18px 16px',
-    'font-size: clamp(12px, 1.4vw, 16px)',
-    'line-height: 1.4',
-    'text-align: center',
-    'white-space: pre-wrap',
-    'pointer-events: auto',
-    'cursor: pointer',
-    'display: flex',
-    'align-items: center',
-    'justify-content: center',
-    'transition: border-color 0.2s, background 0.2s',
-  ].join(';') + ';'
-  box.addEventListener('mouseenter', () => {
-    box.style.borderColor = '#88ccff'
-    box.style.background = '#111'
-  })
-  box.addEventListener('mouseleave', () => {
-    box.style.borderColor = '#fff'
-    box.style.background = '#000'
-  })
-  skillsGrid.appendChild(box)
-}
-skillsInner.appendChild(skillsGrid)
-
-const skillsCloseBtn = document.createElement('span')
-skillsCloseBtn.textContent = '[ close ]'
-skillsCloseBtn.style.cssText = [
-  'display: inline-block',
-  'margin-top: 6px',
-  'margin-bottom: 24px',
-  'font-size: clamp(10px, 1.1vw, 13px)',
-  'font-weight: 700',
-  'letter-spacing: 2px',
-  'cursor: pointer',
-  'pointer-events: auto',
-  'opacity: 0',
-  'transition: opacity 0.3s',
-  'align-self: center',
-].join(';') + ';'
-skillsCloseBtn.addEventListener('mouseenter', () => { skillsCloseBtn.style.textShadow = '0 0 12px rgba(255,255,255,0.5)' })
-skillsCloseBtn.addEventListener('mouseleave', () => { skillsCloseBtn.style.textShadow = 'none' })
-skillsCloseBtn.addEventListener('click', closeSkills)
-skillsInner.appendChild(skillsCloseBtn)
-
-function openSkills() {
-  if (skillsActive || topicsActive || aboutActive || contactActive || slideDir !== 0 || projectActive || projectAnimDir !== 0) return
-  skillsActive = true
-  slideDir = 1
-  slideTargetX = -SLIDE_X
-  slidePanel = skillsPanel
-  slidePanelSign = 1
-  slideStartTime = clock.getElapsedTime()
-  for (const l of labels) l.el.style.opacity = '0'
-  skillsPanel.style.opacity = '1'
-  skillsCloseBtn.style.opacity = '0'
-  setTimeout(() => {
-    skillsCloseBtn.style.transition = 'opacity 0.6s'
-    skillsCloseBtn.style.opacity = '1'
-  }, 1300)
+const infoPanelEl = document.getElementById('info-panel')
+const infoArticles = new Map()
+for (const article of infoPanelEl.querySelectorAll('article[data-project]')) {
+  infoArticles.set(article.dataset.project, article)
 }
 
-function closeSkills() {
-  if (!skillsActive || slideDir !== 0) return
-  skillsActive = false
-  slideDir = -1
-  slideStartTime = clock.getElapsedTime()
-  for (const l of labels) l.el.style.opacity = '0.95'
-}
-
-// --- Topics section ---
-
-let topicsActive = false
-
-const topicsPanel = document.createElement('div')
-topicsPanel.style.cssText = [
-  'position: fixed',
-  'left: 0',
-  'top: 10%',
-  'width: 44%',
-  'height: 80%',
-  'z-index: 25',
-  'font-family: monospace',
-  'color: #fff',
-  'pointer-events: none',
-  'opacity: 0',
-  'transform: translateX(-100%)',
-  'transition: none',
-].join(';') + ';'
-document.body.appendChild(topicsPanel)
-
-const topicsInner = document.createElement('div')
-topicsInner.style.cssText = [
-  'padding: 4% 8% 0 8%',
-  'height: 100%',
-  'overflow-y: auto',
-  'pointer-events: auto',
-  'box-sizing: border-box',
-  'display: flex',
-  'flex-direction: column',
-].join(';') + ';'
-topicsPanel.appendChild(topicsInner)
-
-const topicsHeading = document.createElement('h1')
-topicsHeading.textContent = 'TOPICS'
-topicsHeading.style.cssText = [
-  'font-size: clamp(15px, 1.8vw, 20px)',
-  'font-weight: 700',
-  'letter-spacing: 3px',
-  'text-transform: uppercase',
-  'text-align: center',
-  'margin: 0 0 28px 0',
-  'min-height: 1.4em',
-].join(';') + ';'
-topicsInner.appendChild(topicsHeading)
-
-const topicsGrid = document.createElement('div')
-topicsGrid.style.cssText = [
-  'display: grid',
-  'grid-template-columns: 1fr 1fr',
-  'gap: 16px',
-  'flex: 1',
-  'align-content: center',
-].join(';') + ';'
-
-const topicNames = [
-  'Spatial\nInvestigations',
-  'AI and Climate\n(applications/impacts)',
-  'Geospatial AI\nDevelopment',
-  'Livable &\nSustainable Cities',
-  'Science\nCommunication',
-  'Open Data\nStrategies',
-]
-for (const name of topicNames) {
-  const box = document.createElement('div')
-  box.textContent = name
-  box.style.cssText = [
-    'background: #000',
-    'border: 1px solid #fff',
-    'border-radius: 8px',
-    'padding: 18px 16px',
-    'font-size: clamp(12px, 1.4vw, 16px)',
-    'line-height: 1.4',
-    'text-align: center',
-    'white-space: pre-wrap',
-    'pointer-events: auto',
-    'cursor: pointer',
-    'display: flex',
-    'align-items: center',
-    'justify-content: center',
-    'transition: border-color 0.2s, background 0.2s',
-  ].join(';') + ';'
-  box.addEventListener('mouseenter', () => {
-    box.style.borderColor = '#88ccff'
-    box.style.background = '#111'
-  })
-  box.addEventListener('mouseleave', () => {
-    box.style.borderColor = '#fff'
-    box.style.background = '#000'
-  })
-  topicsGrid.appendChild(box)
-}
-topicsInner.appendChild(topicsGrid)
-
-const topicsCloseBtn = document.createElement('span')
-topicsCloseBtn.textContent = '[ close ]'
-topicsCloseBtn.style.cssText = [
-  'display: inline-block',
-  'margin-top: 6px',
-  'margin-bottom: 24px',
-  'font-size: clamp(10px, 1.1vw, 13px)',
-  'font-weight: 700',
-  'letter-spacing: 2px',
-  'cursor: pointer',
-  'pointer-events: auto',
-  'opacity: 0',
-  'transition: opacity 0.3s',
-  'align-self: center',
-].join(';') + ';'
-topicsCloseBtn.addEventListener('mouseenter', () => { topicsCloseBtn.style.textShadow = '0 0 12px rgba(255,255,255,0.5)' })
-topicsCloseBtn.addEventListener('mouseleave', () => { topicsCloseBtn.style.textShadow = 'none' })
-topicsCloseBtn.addEventListener('click', closeTopics)
-topicsInner.appendChild(topicsCloseBtn)
-
-function openTopics() {
-  if (topicsActive || skillsActive || aboutActive || contactActive || slideDir !== 0 || projectActive || projectAnimDir !== 0) return
-  topicsActive = true
-  slideDir = 1
-  slideTargetX = SLIDE_X
-  slidePanel = topicsPanel
-  slidePanelSign = -1
-  slideStartTime = clock.getElapsedTime()
-  for (const l of labels) l.el.style.opacity = '0'
-  topicsPanel.style.opacity = '1'
-  topicsCloseBtn.style.opacity = '0'
-  setTimeout(() => {
-    topicsCloseBtn.style.transition = 'opacity 0.6s'
-    topicsCloseBtn.style.opacity = '1'
-  }, 1300)
-}
-
-function closeTopics() {
-  if (!topicsActive || slideDir !== 0) return
-  topicsActive = false
-  slideDir = -1
-  slideStartTime = clock.getElapsedTime()
-  for (const l of labels) l.el.style.opacity = '0.95'
-}
-
-// --- Info panels (EUBUCCO / DBSM) ---
-
-const linkStyle = 'color:#88bbff;text-decoration:underline;pointer-events:auto'
-const infoData = {
-  EUBUCCO: 'EUBUCCO is a scientific database of individual building footprints for 322+ million buildings across the 27 European Union countries, Norway, Switzerland, and the UK. It is composed of 55 open datasets, including government registries (62.2%), OpenStreetMap (17.4%), and Microsoft building footprints (20.4%) that have been collected, harmonized, and validated.',
-  DBSM: 'The EU Digital Building Stock Model (DBSM) provides a detailed and comprehensive and homogeneous geospatial database of individual buildings across the European Union. While primarily focused on energy-related characteristics, the model supports a broad range of applications. DBSM enables bottom-up solutions from individual building level to entire neighborhoods and national scales.',
-  'AI Climate Institute': 'Preparation, coordination, delivery and curation of an online repository for a 3-day capacity building event in Bel\u00e9m, Brazil, together with the CCAI leadership. Curriculum designed to provide a critical understanding of how AI can be applied ethically, effectively, and in context to mitigate and adapt to the climate crisis.<br><br>Work for CCAI and Open Society Foundation; with support from the COP30 Presidency and Brazilian Ministry of Foreign Affairs, and others.<br><br><a style="' + linkStyle + '" href="https://www.climatechange.ai/events/ai_climate_institute" target="_blank">event</a> \u2022 <a style="' + linkStyle + '" href="https://www.climatechange.ai/events/ai_climate_institute/repository" target="_blank">resource repository</a>',
-  "CCAI's Data Gaps": 'Auditing and consolidation of an online repository aiming to identify and catalog critical data gaps that impede AI/ML applications in addressing climate change, and lay out pathways for filling these gaps.<br><br>Work for CCAI and Google DeepMind.<br><br><a style="' + linkStyle + '" href="https://www.climatechange.ai/dev/datagaps" target="_blank">Learn more</a>',
-  'Academic Research': 'My work has broadly investigated the pathway from research to deployment of AI systems for climate action in cities, focusing on narratives, data needs, tool development, and practical deployment considerations. <a style="' + linkStyle + '" href="https://scholar.google.com/citations?user=49xLPo8AAAAJ&amp;hl=de" target="_blank">Google Scholar</a><br><br>I am co-author of the foundational paper \u201CTackling Climate Change with Machine Learning\u201D that contributed to start the research field of AI for Climate. <a style="' + linkStyle + '" href="https://dl.acm.org/doi/full/10.1145/3485128" target="_blank">ACM</a><br><br>This thesis explores how the increasing availability of geospatial data on cities and artificial intelligence (AI) algorithms used to process them may provide new insights for addressing these urban planning issues. Indeed, available data now allows us to study building stocks, streets, and other urban land uses \u2013 together forming urban form \u2013 at high resolution, but also in a scalable way from neighborhoods to countries. We investigate whether this may help bridge the gap between localized and scalable urban climate solutions... <a style="' + linkStyle + '" href="https://depositonce.tu-berlin.de/items/da94c4cc-c088-4b8d-836e-5cfc37d2c149" target="_blank">PhD thesis</a>',
-}
-
-let infoActive = false
 let infoTarget = null
-let infoLabel = ''
+let infoArticle = null
+let infoFigure = null
+let cancelInfoTyping = null
+const infoTimers = []
 const infoVec3 = new THREE.Vector3()
 
-const FEATHER = 20
-const infoPanel = document.createElement('div')
-infoPanel.style.cssText = [
-  'position: fixed',
-  'z-index: 30',
-  'width: 43%',
-  'height: 66%',
-  'font-family: monospace',
-  'color: #fff',
-  'pointer-events: none',
-  'opacity: 0',
-  'transition: opacity 0.4s',
-  'background: #000',
-  '-webkit-mask-image: linear-gradient(to right, transparent 0px, black ' + FEATHER + 'px calc(100% - ' + FEATHER + 'px), transparent 100%), linear-gradient(to bottom, transparent 0px, black ' + FEATHER + 'px calc(100% - ' + FEATHER + 'px), transparent 100%)',
-  '-webkit-mask-composite: intersect',
-  'mask-image: linear-gradient(to right, transparent 0px, black ' + FEATHER + 'px calc(100% - ' + FEATHER + 'px), transparent 100%), linear-gradient(to bottom, transparent 0px, black ' + FEATHER + 'px calc(100% - ' + FEATHER + 'px), transparent 100%)',
-  'mask-composite: intersect',
-].join(';') + ';'
-document.body.appendChild(infoPanel)
-
-const infoInner = document.createElement('div')
-infoInner.style.cssText = [
-  'padding: 8% 10% 0 10%',
-  'height: 100%',
-  'overflow-y: auto',
-  'pointer-events: none',
-  'box-sizing: border-box',
-].join(';') + ';'
-infoPanel.appendChild(infoInner)
-
-const infoHeading = document.createElement('h1')
-infoHeading.style.cssText = [
-  'font-size: clamp(15px, 1.8vw, 20px)',
-  'font-weight: 700',
-  'letter-spacing: 3px',
-  'text-transform: uppercase',
-  'margin: 0 0 20px 0',
-  'min-height: 1.4em',
-  'overflow: hidden',
-  'white-space: nowrap',
-].join(';') + ';'
-infoInner.appendChild(infoHeading)
-
-const infoBody = document.createElement('div')
-infoBody.style.cssText = [
-  'font-size: clamp(10px, 1.1vw, 13px)',
-  'line-height: 1.7',
-  'letter-spacing: 0.5px',
-  'opacity: 0',
-].join(';') + ';'
-infoInner.appendChild(infoBody)
-
-const infoCloseBtn = document.createElement('span')
-infoCloseBtn.textContent = '[ close ]'
-infoCloseBtn.style.cssText = [
-  'display: inline-block',
-  'margin-top: 12px',
-  'font-size: clamp(10px, 1.1vw, 13px)',
-  'font-weight: 700',
-  'letter-spacing: 2px',
-  'cursor: pointer',
-  'pointer-events: auto',
-  'opacity: 0',
-  'transition: opacity 0.3s',
-].join(';') + ';'
-infoCloseBtn.addEventListener('mouseenter', () => { infoCloseBtn.style.textShadow = '0 0 12px rgba(255,255,255,0.5)' })
-infoCloseBtn.addEventListener('mouseleave', () => { infoCloseBtn.style.textShadow = 'none' })
-infoCloseBtn.addEventListener('click', closeInfoPanel)
-infoInner.appendChild(infoCloseBtn)
-
-const infoImgPanel = document.createElement('div')
-infoImgPanel.style.cssText = [
-  'position: fixed',
-  'bottom: 8%',
-  'z-index: 31',
-  'opacity: 0',
-  'transition: opacity 0.4s',
-  'pointer-events: none',
-  '-webkit-mask-image: linear-gradient(to right, transparent 0px, black 10px calc(100% - 10px), transparent 100%), linear-gradient(to bottom, transparent 0px, black 10px calc(100% - 10px), transparent 100%)',
-  '-webkit-mask-composite: intersect',
-  'mask-image: linear-gradient(to right, transparent 0px, black 10px calc(100% - 10px), transparent 100%), linear-gradient(to bottom, transparent 0px, black 10px calc(100% - 10px), transparent 100%)',
-  'mask-composite: intersect',
-].join(';') + ';'
-const infoImg = document.createElement('img')
-infoImg.style.cssText = 'display:block;clip-path:inset(0 0 100% 0)'
-infoImg.alt = ''
-infoImgPanel.appendChild(infoImg)
-document.body.appendChild(infoImgPanel)
-
-const extraImages = {
-  'AI Climate Institute': { src: '/imgs/RAF_1922.webp', width: 400, side: 'right', bottom: '8%' },
-  "CCAI's Data Gaps": { src: '/imgs/data_gaps.webp', width: 672, side: 'right', bottom: '8%' },
-  'Academic Research': { src: '/imgs/thesis.webp', width: 400, side: 'right', bottom: '8%' },
-  'EUBUCCO': { src: '/imgs/EUBUCCO.webp', width: 600, side: 'right', bottom: '12%' },
-  'DBSM': { src: '/imgs/DBSM.webp', width: 600, side: 'left', bottom: '12%' },
-}
+const infoPanel = createPanel(infoPanelEl, { onClosed: onInfoPanelClosed })
 
 function openInfoPanel(extra) {
   if (projectAnimDir !== 0) return
-  if (infoActive) {
+  if (infoPanel.isOpen()) {
     if (infoTarget === extra) return
-    closeInfoPanel()
-    infoHeading.innerHTML = ''
-    infoHeading.textContent = ''
-    infoBody.innerHTML = ''
-    infoBody.style.opacity = '0'
-    infoCloseBtn.style.opacity = '0'
-    infoPanel.style.opacity = '0'
+    infoPanel.close()
   }
-  infoActive = true
   infoTarget = extra
-  infoLabel = extra.label
 
-  infoHeading.innerHTML = ''
-  infoHeading.textContent = ''
-  infoBody.style.opacity = '0'
-  infoCloseBtn.style.opacity = '0'
+  if (infoArticle) infoArticle.classList.remove('is-active')
+  const article = infoArticles.get(extra.label)
+  const heading = article.querySelector('h2')
+  const figure = article.querySelector('.info-figure')
+  infoArticle = article
+  infoFigure = figure
+  article.classList.remove('is-revealed')
+  heading.classList.remove('is-typed')
+  resetFigure(figure)
+  article.classList.add('is-active')
+  infoPanel.open()
 
-  const txt = document.createTextNode('')
-  const cur = makeCursor()
-  infoHeading.appendChild(txt)
-  infoHeading.appendChild(cur)
-  let i = 0
-  const word = extra.label
-  const t = setInterval(() => {
-    txt.textContent = word.substring(0, i + 1)
-    i++
-    if (i >= word.length) {
-      clearInterval(t)
-      infoHeading.removeChild(cur)
-
-      const p = document.createElement('p')
-      p.style.margin = '0 0 0.6em 0'
-      p.style.lineHeight = '1.7'
-      p.innerHTML = infoData[word]
-      infoBody.innerHTML = ''
-      infoBody.appendChild(p)
-
-      infoBody.style.transition = 'opacity 0.6s'
-      infoBody.style.opacity = '1'
-      infoCloseBtn.style.transition = 'opacity 0.6s'
-      infoCloseBtn.style.opacity = '1'
-      setTimeout(() => {
-        const imgCfg = extraImages[extra.label]
-        if (imgCfg) {
-          infoImg.style.clipPath = 'inset(0 0 100% 0)'
-          const oldGrid = infoImgPanel.querySelector('.pixel-reveal-grid')
-          if (oldGrid) oldGrid.remove()
-          const doReveal = () => {
-            pixelReveal(infoImgPanel)
-          }
-          infoImg.addEventListener('load', doReveal, { once: true })
-          infoImg.src = imgCfg.src
-          infoImg.style.width = imgCfg.width + 'px'
-          infoImgPanel.style.right = imgCfg.side === 'left' ? 'auto' : '3%'
-          infoImgPanel.style.left = imgCfg.side === 'left' ? '3%' : 'auto'
-          infoImgPanel.style.bottom = imgCfg.bottom || '8%'
-          infoImgPanel.style.opacity = '1'
-          if (infoImg.complete) doReveal()
-        } else {
-          infoImgPanel.style.opacity = '0'
-        }
-      }, 600)
-    }
-  }, 30)
-
-  infoPanel.style.opacity = '1'
+  cancelInfoTyping = typeInto(heading, {
+    msPerChar: 30,
+    onDone: () => {
+      cancelInfoTyping = null
+      article.classList.add('is-revealed')
+      infoTimers.push(setTimeout(() => revealFigure(figure), 600))
+    },
+  })
 }
 
-function closeInfoPanel() {
-  if (!infoActive) return
-  infoActive = false
+function onInfoPanelClosed() {
   infoTarget = null
-  infoImgPanel.style.opacity = '0'
-  infoPanel.style.opacity = '0'
-  const oldGrid = infoImgPanel.querySelector('.pixel-reveal-grid')
-  if (oldGrid) oldGrid.remove()
+  if (cancelInfoTyping) cancelInfoTyping()
+  cancelInfoTyping = null
+  for (const t of infoTimers) clearTimeout(t)
+  infoTimers.length = 0
+  if (infoFigure) hideFigure(infoFigure)
 }
 
 function updateInfoPanelPosition() {
-  if (!infoActive || !infoTarget) return
+  if (!infoPanel.isOpen() || !infoTarget) return
   const pw = window.innerWidth * 0.43
   const ph = window.innerHeight * 0.66
   const GAP = 30
@@ -1093,28 +339,27 @@ function updateInfoPanelPosition() {
   if (left + pw > window.innerWidth - GAP) {
     left = Math.min(sx, px) - BUFFER - pw - GAP
   }
-  const imgCfg = extraImages[infoTarget.label]
-  if (imgCfg) {
-    const shift = imgCfg.width + 40
-    left += imgCfg.side === 'left' ? shift : -shift
-  }
-  infoPanel.style.left = Math.max(GAP, Math.min(left, window.innerWidth - pw - GAP)) + 'px'
+  const shift = infoFigure.offsetWidth + 40
+  left += infoArticle.dataset.imageSide === 'left' ? shift : -shift
+  left = Math.max(GAP, Math.min(left, window.innerWidth - pw - GAP))
 
   let top = (window.innerHeight - ph) / 2
   top = Math.max(GAP, Math.min(top, window.innerHeight * 0.74 - ph))
-  infoPanel.style.top = top + 'px'
+  infoPanelEl.style.setProperty('--info-left', left + 'px')
+  infoPanelEl.style.setProperty('--info-top', top + 'px')
 }
 
 function openProjectMode() {
-  if (projectActive || projectAnimDir !== 0 || aboutActive || contactActive || skillsActive || topicsActive || slideDir !== 0) return
+  if (projectActive || projectAnimDir !== 0 || activeSection || slideDir !== 0) return
   projectActive = true
   projectAnimDir = 1
   projectAnimStart = clock.getElapsedTime()
 
-  for (const l of labels) l.el.style.opacity = '0'
-  for (const l of extraLabels) l.el.style.opacity = '1'
-  projHeading.style.opacity = '1'
-  runProjectTypewriter()
+  setLabelsVisible(false)
+  for (const l of extraLabels) l.el.classList.add('is-visible')
+  projectBar.classList.add('is-open')
+  projHeading.classList.remove('is-typed')
+  cancelProjTyping = typeInto(projHeading, { msPerChar: 30 })
 
   const building = glowTargets.find(t => t.label === 'Projects')
   const box = new THREE.Box3().setFromObject(building.mesh)
@@ -1135,7 +380,6 @@ function openProjectMode() {
   const dir = new THREE.Vector3(-200, 320, 450).normalize()
   projCamB.copy(center).add(dir.multiplyScalar(Math.max(d, 15)))
 
-  projCloseBtn.style.opacity = '1'
 }
 
 function closeProjectMode() {
@@ -1143,36 +387,19 @@ function closeProjectMode() {
   projectActive = false
   projectAnimDir = -1
   projectAnimStart = clock.getElapsedTime()
-  if (infoActive) closeInfoPanel()
+  if (infoPanel.isOpen()) infoPanel.close()
 
   projCamA.copy(camera.position)
   projLookA.copy(projLookB)
   projCamB.set(0, 280, 540)
   projLookB.set(0, 0, 0)
 
-  for (const l of labels) l.el.style.opacity = '0.95'
-  for (const l of extraLabels) l.el.style.opacity = '0'
-  projHeading.style.opacity = '0'
-  projHeading.innerHTML = ''
-  projCloseBtn.style.opacity = '0'
-}
-
-function runProjectTypewriter() {
-  projHeading.innerHTML = ''
-  const txt = document.createTextNode('')
-  const cur = makeCursor()
-  projHeading.appendChild(txt)
-  projHeading.appendChild(cur)
-  let i = 0
-  const word = 'Recent Projects'
-  const t = setInterval(() => {
-    txt.textContent = word.substring(0, i + 1)
-    i++
-    if (i >= word.length) {
-      clearInterval(t)
-      projHeading.removeChild(cur)
-    }
-  }, 30)
+  setLabelsVisible(true)
+  for (const l of extraLabels) l.el.classList.remove('is-visible')
+  projectBar.classList.remove('is-open')
+  if (cancelProjTyping) cancelProjTyping()
+  cancelProjTyping = null
+  projHeading.classList.remove('is-typed')
 }
 
 // --- Project mode ---
@@ -1189,62 +416,15 @@ const extraHovered = new Set()
 let closestExtra = null
 const extraLabels = []
 
-const projCloseBtn = document.createElement('span')
-projCloseBtn.textContent = '[ close ]'
-projCloseBtn.style.cssText = [
-  'position: fixed',
-  'bottom: 10%',
-  'left: 50%',
-  'transform: translateX(-50%)',
-  'z-index: 30',
-  'font-family: monospace',
-  'color: #fff',
-  'font-size: clamp(10px, 1.1vw, 13px)',
-  'font-weight: 700',
-  'letter-spacing: 2px',
-  'cursor: pointer',
-  'opacity: 0',
-  'transition: opacity 0.3s',
-  'pointer-events: auto',
-].join(';') + ';'
-projCloseBtn.addEventListener('mouseenter', () => { projCloseBtn.style.textShadow = '0 0 12px rgba(255,255,255,0.5)' })
-projCloseBtn.addEventListener('mouseleave', () => { projCloseBtn.style.textShadow = 'none' })
-projCloseBtn.addEventListener('click', closeProjectMode)
-document.body.appendChild(projCloseBtn)
-
-const projHeading = document.createElement('div')
-projHeading.style.cssText = [
-  'position: fixed',
-  'bottom: 18%',
-  'left: 50%',
-  'transform: translateX(-50%)',
-  'z-index: 30',
-  'font-family: monospace',
-  'color: #fff',
-  'font-size: clamp(15px, 1.8vw, 20px)',
-  'font-weight: 700',
-  'letter-spacing: 3px',
-  'text-transform: uppercase',
-  'opacity: 0',
-  'transition: opacity 0.3s',
-  'pointer-events: none',
-].join(';') + ';'
-document.body.appendChild(projHeading)
+const projectBar = document.getElementById('project-bar')
+const projHeading = projectBar.querySelector('h2')
+let cancelProjTyping = null
+projectBar.querySelector('[data-close]').addEventListener('click', closeProjectMode)
 
 for (const extra of projectExtras) {
   const el = document.createElement('div')
+  el.className = 'building-label building-label--extra'
   el.innerHTML = extra.displayLabel
-  el.style.color = '#fff'
-  el.style.fontFamily = 'monospace'
-  el.style.fontSize = '16px'
-  el.style.fontWeight = '900'
-  el.style.webkitTextStroke = '2.5px #000'
-  el.style.paintOrder = 'stroke fill'
-  el.style.textShadow = '0 0 20px rgba(0, 0, 0, 0.8)'
-  el.style.letterSpacing = '3px'
-  el.style.textTransform = 'uppercase'
-  el.style.opacity = '0'
-  el.style.pointerEvents = 'none'
 
   const yOff = extra.height + 2
   const lx = extra.centroid.x
@@ -1318,18 +498,18 @@ renderer.domElement.addEventListener('pointermove', e => {
 })
 
 renderer.domElement.addEventListener('click', () => {
-  if (!animDone || projectAnimDir !== 0 || aboutActive || contactActive || skillsActive || topicsActive) return
+  if (!animDone || projectAnimDir !== 0 || activeSection) return
   for (const target of hovered) {
     if (target.label === 'About') {
-      openAbout()
+      openSection('about')
     } else if (target.label === 'Projects') {
       if (!projectActive) openProjectMode()
     } else if (target.label === 'Contact') {
-      openContact()
+      openSection('contact')
     } else if (target.label === 'SKILLS') {
-      openSkills()
+      openSection('skills')
     } else if (target.label === 'TOPICS') {
-      openTopics()
+      openSection('topics')
     } else {
       console.log('Clicked:', target.label)
     }
@@ -1337,7 +517,7 @@ renderer.domElement.addEventListener('click', () => {
   if (closestExtra && projectActive) {
     if (extraHovered.size > 1 && closestExtra === infoTarget) {
       const other = projectExtras.find(e => e !== closestExtra && extraHovered.has(e))
-      if (other) { closeInfoPanel(); openInfoPanel(other) }
+      if (other) { infoPanel.close(); openInfoPanel(other) }
       else { openInfoPanel(closestExtra) }
     } else {
       openInfoPanel(closestExtra)
@@ -1381,8 +561,7 @@ function animate() {
     }
     // 1: sub1 hold
     if (st === 1 && elapsed >= subHoldUntil) {
-      subtitleEl.style.transition = 'opacity 0.3s'
-      subtitleEl.style.opacity = '0'
+      subtitleEl.classList.remove('is-visible')
       st = 2
       stStart = elapsed
       startSubtitle(1)
@@ -1394,8 +573,7 @@ function animate() {
     }
     // 3: sub2 hold
     if (st === 3 && elapsed >= subHoldUntil) {
-      subtitleEl.style.transition = 'opacity 0.3s'
-      subtitleEl.style.opacity = '0'
+      subtitleEl.classList.remove('is-visible')
       st = 4
       stStart = elapsed
     }
@@ -1456,8 +634,7 @@ function animate() {
     }
     // 7: sub3 hold
     if (st === 7 && elapsed >= subHoldUntil) {
-      subtitleEl.style.transition = 'opacity 0.3s'
-      subtitleEl.style.opacity = '0'
+      subtitleEl.classList.remove('is-visible')
       st = 8
       if (!titleStarted) runTitleWriter()
     }
@@ -1479,26 +656,24 @@ function animate() {
     if (elapsed - titleEndTime >= 1.0 && st < 9) {
       st = 9
       animDone = true
-      for (const l of labels) l.el.style.opacity = '0.95'
+      setLabelsVisible(true)
     }
   }
 
-  // slide scene for about/contact panels
+  // slide scene for side panels
   if (slideDir !== 0) {
     const t = Math.min(1, (elapsed - slideStartTime) / SLIDE_DUR)
     const et = easeInOutQuad(t)
-    const srcX = slideDir === 1 ? 0 : slideTargetX
-    const dstX = slideDir === 1 ? slideTargetX : 0
+    const section = slideSection
+    const srcX = slideDir === 1 ? 0 : section.slideX
+    const dstX = slideDir === 1 ? section.slideX : 0
     container.position.x = srcX + (dstX - srcX) * et
-    const targetScale = slidePanel === aboutPanel || slidePanel === skillsPanel || slidePanel === topicsPanel ? 0.8 : 1.0
-    const srcS = slideDir === 1 ? 1 : targetScale
-    const dstS = slideDir === 1 ? targetScale : 1
+    const srcS = slideDir === 1 ? 1 : section.scale
+    const dstS = slideDir === 1 ? section.scale : 1
     container.scale.setScalar(srcS + (dstS - srcS) * et)
-    const panelSrc = slideDir === 1 ? slidePanelSign * 100 : 0
-    const panelDst = slideDir === 1 ? 0 : slidePanelSign * 100
-    const tx = panelSrc + (panelDst - panelSrc) * et
-    slidePanel.style.transform = 'translateX(' + tx + '%)'
-    slidePanel.style.opacity = String(slideDir === 1 ? t : 1 - t)
+    // --panel-shift: 0 = in place, 1 = fully off-screen (direction set in CSS)
+    section.el.style.setProperty('--panel-shift', String(slideDir === 1 ? 1 - et : et))
+    section.el.style.opacity = String(slideDir === 1 ? t : 1 - t)
     if (t >= 1) slideDir = 0
   }
 
