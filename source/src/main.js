@@ -77,12 +77,24 @@ const isCompactNow = () => compactQuery.matches
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 const reduceMotion = () => motionQuery.matches
 
-// In compact layouts the rendered image is shifted with a view offset so the
-// city's on-screen centre sits at 42% of the viewport height (room for the
-// tagline and menu below). Project mode uses its own offset (projectPose).
+// In compact layouts the camera moves in or out until the buildings fill
+// COMPACT_CITY_REGION (viewport fractions: almost the full width, between the
+// title and the tagline), and the rendered image is shifted with a view offset
+// so they sit centred in it. Project mode uses its own offset (projectPose).
 // The offset is part of the projection matrix, so raycasting and
 // Vector3.project() stay exact.
-const COMPACT_CITY_CENTRE = 0.42
+const COMPACT_CITY_REGION = { left: 0.03, right: 0.97, top: 0.14, bottom: 0.86 }
+// Footprint corners of every building at ground and roof level (world space).
+const cityPoints = []
+for (const b of allBuildings) {
+  b.mesh.geometry.computeBoundingBox()
+  const { min, max } = b.mesh.geometry.boundingBox
+  for (const y of [0, b.height]) {
+    for (const x of [min.x, max.x]) {
+      for (const n of [min.y, max.y]) cityPoints.push(new THREE.Vector3(x, y, -n))
+    }
+  }
+}
 const home = { position: new THREE.Vector3(), lookAt: new THREE.Vector3(), offset: new THREE.Vector2() }
 const homeProbe = new THREE.PerspectiveCamera(45, 1, 0.1, 5000)
 const cornerVec = new THREE.Vector3()
@@ -112,6 +124,27 @@ function projectedExtent(box, position, lookAt) {
   return ext
 }
 
+// Screen extent of the buildings (viewport fractions, y down) seen from
+// `position` looking at `lookAt`, without any view offset.
+function cityExtent(position, lookAt) {
+  homeProbe.aspect = window.innerWidth / window.innerHeight
+  homeProbe.updateProjectionMatrix()
+  homeProbe.position.copy(position)
+  homeProbe.lookAt(lookAt)
+  homeProbe.updateMatrixWorld()
+  const ext = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
+  for (const p of cityPoints) {
+    cornerVec.copy(p).project(homeProbe)
+    const x = (cornerVec.x + 1) / 2
+    const y = (1 - cornerVec.y) / 2
+    ext.left = Math.min(ext.left, x)
+    ext.right = Math.max(ext.right, x)
+    ext.top = Math.min(ext.top, y)
+    ext.bottom = Math.max(ext.bottom, y)
+  }
+  return ext
+}
+
 function updateHome() {
   const w = window.innerWidth
   const h = window.innerHeight
@@ -121,8 +154,14 @@ function updateHome() {
   camera.aspect = w / h
   home.offset.set(0, 0)
   if (!isCompactNow()) return
-  const ext = projectedExtent(cityBox, home.position, home.lookAt)
-  home.offset.y = ((ext.top + ext.bottom) / 2 - COMPACT_CITY_CENTRE) * h
+  // The extent shrinks only roughly as 1/distance: a few rounds settle it.
+  let fit
+  for (let i = 0; i < 4; i++) {
+    fit = fitExtent(cityExtent(home.position, home.lookAt), COMPACT_CITY_REGION)
+    home.position.sub(home.lookAt).multiplyScalar(fit.scale).add(home.lookAt)
+  }
+  fit = fitExtent(cityExtent(home.position, home.lookAt), COMPACT_CITY_REGION)
+  home.offset.set(fit.dx * w, fit.dy * h)
 }
 
 // Shift the rendered image by `offset` (px, positive = left/up).
