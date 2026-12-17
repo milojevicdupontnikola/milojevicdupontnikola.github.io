@@ -463,7 +463,7 @@ ul { list-style: none; }
 }
 
 /* [ replay intro ]. Desktop: in the bottom-right corner, where [ skip ] was,
-   same lettering but grey, white on hover. Compact: small and grey, centred just above the tagline
+   same lettering but grey, white on hover. Compact: small and grey, centred under the tagline
    (rule below).
    Gone while a section or project mode is open. */
 #replay-intro {
@@ -559,8 +559,8 @@ ul { list-style: none; }
   #replay-intro {
     right: auto;
     left: 50%;
-    bottom: calc(3vh + var(--tagline-h, 3em) + 6px + env(safe-area-inset-bottom));
-    bottom: calc(3dvh + var(--tagline-h, 3em) + 6px + env(safe-area-inset-bottom));
+    /* Under the tagline, which moves up to make room */
+    bottom: env(safe-area-inset-bottom);
     transform: translateX(-50%);
     min-height: 0;
     padding: 6px 10px;
@@ -568,10 +568,10 @@ ul { list-style: none; }
     font-weight: 400;
     letter-spacing: 1px;
   }
+  #title-bottom { bottom: calc(28px + env(safe-area-inset-bottom)); }
   /* [ skip ] sits just above where the tagline will type */
   #skip-intro {
-    bottom: calc(3vh + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
-    bottom: calc(3dvh + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
+    bottom: calc(28px + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
   }
 
   /* Section panels: full-screen sheets */
