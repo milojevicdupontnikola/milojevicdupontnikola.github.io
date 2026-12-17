@@ -218,9 +218,7 @@ export async function loadBuildings() {
     const extrudeDelay = Math.random() * 0.8
     const colorPhase = Math.random() < 0.2 ? 2 : 3
 
-    const year = feature.properties.year
-    mesh.userData.year = year
-    allBuildings.push({ mesh, line, material: fillMat, baseColor: normalColor, height, extrudeDelay, colorPhase, year })
+    allBuildings.push({ mesh, line, material: fillMat, baseColor: normalColor, height, extrudeDelay, colorPhase })
 
     if (isTarget) {
       let label, glowColor

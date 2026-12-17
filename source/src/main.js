@@ -11,7 +11,6 @@ import { homeCamera, fitExtent } from './cameraFit.js'
 import { COMPACT_QUERY, SIDE_SHEET_QUERY } from './layout.js'
 import { nearestTarget } from './pick.js'
 import { createDrift } from './drift.js'
-import { placeReadout } from './readout.js'
 
 // Reading `window.sessionStorage` itself can throw (blocked storage).
 const introStorage = (() => { try { return window.sessionStorage } catch { return null } })()
@@ -457,7 +456,6 @@ function openSection(name) {
   const section = sections[name]
   if (activeSection || slideDir !== 0 || projectActive || projectAnimDir !== 0) return
   clearHover()
-  hideReadout()
   stopDrift()
   activeSection = section
   startSlide(section, 1)
@@ -703,7 +701,6 @@ function updateInfoPanelPosition() {
 function openProjectMode() {
   if (projectActive || projectAnimDir !== 0 || activeSection || slideDir !== 0) return
   clearHover()
-  hideReadout()
   stopDrift() // the camera is exactly at home before its pose is captured below
   projectActive = true
   projectAnimDir = 1
@@ -920,48 +917,33 @@ function eligibleTargets() {
   return projectActive ? projectExtras : glowTargets
 }
 
-// Every building mesh, and the meshes of the target and project buildings,
-// which never show the year readout.
-const allMeshes = allBuildings.map(b => b.mesh)
-const specialMeshes = new Set([...glowTargets, ...projectExtras].map(t => t.mesh))
-
 // The finished scene at rest: intro done, no panel or mode open, nothing
-// moving. The year readout and the idle drift only run then.
+// moving. The idle drift only runs then.
 function sceneAtRest() {
   return animDone && activeSection === null && slideDir === 0 && !projectActive && projectAnimDir === 0
 }
 
-// One raycast at a screen point. `hits`: the eligible buildings under it,
-// nearest first. `year`: the construction year of the nearest building if it
-// is an ordinary one and no eligible building is under the point (a click
-// there opens that one, even behind), else null. Only computed (by casting
-// against every building instead of the eligible ones) when the readout can show.
+// The eligible buildings under a screen point, nearest first.
 function raycastAt(clientX, clientY) {
   pointer.x = (clientX / window.innerWidth) * 2 - 1
   pointer.y = -(clientY / window.innerHeight) * 2 + 1
   raycaster.setFromCamera(pointer, camera)
   const eligible = eligibleTargets()
-  const withYear = sceneAtRest()
-  const all = raycaster.intersectObjects(withYear ? allMeshes : eligible.map(t => t.mesh))
   const hits = []
-  for (const hit of all) {
+  for (const hit of raycaster.intersectObjects(eligible.map(t => t.mesh))) {
     // Double-sided meshes are hit twice (front and back face); keep the first.
     const t = eligible.find(e => e.mesh === hit.object)
     if (t && !hits.includes(t)) hits.push(t)
   }
-  const nearest = all.length > 0 ? all[0].object : null
-  const year = withYear && hits.length === 0 && nearest && !specialMeshes.has(nearest)
-    ? nearest.userData.year : null
-  return { hits, year }
+  return hits
 }
 
 // What a click/tap at (clientX, clientY) picks. Raycast first; a touch that
 // misses every building takes the eligible building whose on-screen centre is
 // nearest, within 40px. `extraHits` lists every project building under the
-// point (nearest first) so overlapping ones can be cycled. `year`: see
-// raycastAt; only set when nothing is picked.
+// point (nearest first) so overlapping ones can be cycled.
 function pickAt(clientX, clientY, isTouch) {
-  let { hits, year } = raycastAt(clientX, clientY)
+  let hits = raycastAt(clientX, clientY)
   if (hits.length === 0 && isTouch) {
     const eligible = eligibleTargets()
     const candidates = []
@@ -978,7 +960,7 @@ function pickAt(clientX, clientY, isTouch) {
     const id = nearestTarget({ x: clientX, y: clientY }, candidates, 40)
     if (id !== null) hits = [eligible[Number(id)]]
   }
-  if (hits.length === 0) return { year }
+  if (hits.length === 0) return {}
   return projectActive ? { extra: hits[0], extraHits: hits } : { target: hits[0] }
 }
 
@@ -988,40 +970,7 @@ function clearHover() {
   renderer.domElement.style.cursor = 'default'
 }
 
-// --- Construction-year readout ---
-// Hovering (mouse) or tapping (touch) an ordinary building shows its year.
-
-const readoutEl = document.getElementById('year-readout')
-readoutEl.setAttribute('aria-hidden', 'true')
-let readoutYear = null
-let readoutW = 0
-let readoutH = 0
-let readoutTimer = 0
-const READOUT_TOUCH_MS = 2500
-
-function showReadout(year, x, y) {
-  clearTimeout(readoutTimer)
-  if (year !== readoutYear) {
-    readoutYear = year
-    readoutEl.textContent = 'built ' + year
-    readoutEl.hidden = false
-    readoutW = readoutEl.offsetWidth
-    readoutH = readoutEl.offsetHeight
-  }
-  const { left, top } = placeReadout({
-    x, y, width: readoutW, height: readoutH, vw: window.innerWidth, vh: window.innerHeight,
-  })
-  readoutEl.style.transform = `translate(${left}px, ${top}px)`
-}
-
-function hideReadout() {
-  clearTimeout(readoutTimer)
-  if (readoutYear === null) return
-  readoutYear = null
-  readoutEl.hidden = true
-}
-
-// Hover highlight and year readout: mouse only.
+// Hover highlight: mouse only.
 renderer.domElement.addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse') return
   hovered.clear()
@@ -1030,17 +979,12 @@ renderer.domElement.addEventListener('pointermove', e => {
     renderer.domElement.style.cursor = 'default'
     return
   }
-  const { hits, year } = raycastAt(e.clientX, e.clientY)
+  const hits = raycastAt(e.clientX, e.clientY)
   for (const t of hits) (projectActive ? extraHovered : hovered).add(t)
   renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'default'
-  if (year !== null) showReadout(year, e.clientX, e.clientY)
-  else hideReadout()
 })
 
-renderer.domElement.addEventListener('pointerleave', () => {
-  clearHover()
-  hideReadout()
-})
+renderer.domElement.addEventListener('pointerleave', clearHover)
 
 // `click` is a PointerEvent in current browsers; older ones lack pointerType,
 // so remember it from pointerdown.
@@ -1061,17 +1005,7 @@ renderer.domElement.addEventListener('click', e => {
   if (clicksBlocked()) return
   const pointerType = e.pointerType || lastPointerType
   const isTouch = pointerType === 'touch'
-  const { target, extra, extraHits, year } = pickAt(e.clientX, e.clientY, isTouch)
-  // Touch: a tap on an ordinary building shows its year for a moment; any
-  // other tap hides it.
-  if (isTouch) {
-    if (year != null) {
-      showReadout(year, e.clientX, e.clientY)
-      readoutTimer = setTimeout(hideReadout, READOUT_TOUCH_MS)
-    } else {
-      hideReadout()
-    }
-  }
+  const { target, extra, extraHits } = pickAt(e.clientX, e.clientY, isTouch)
   if (target) openTarget(target)
   if (extra) {
     // Clicking the open one while another is also under the pointer switches to it.
@@ -1124,12 +1058,10 @@ function updateDrift() {
   const angle = drift.update(performance.now() / 1000, lastActivity, true)
   if (angle === 0 && !driftApplied) return
   if (!driftApplied) {
-    // The scene starts moving under a mouse at rest: drop hover state and the
-    // readout instead of leaving them on a building that moves away; the next
-    // mouse move picks again.
+    // The scene starts moving under a mouse at rest: drop hover state instead
+    // of leaving it on a building that moves away; the next mouse move picks again.
     clearHover()
-    hideReadout()
-  }
+    }
   driftVec.subVectors(home.position, home.lookAt).applyAxisAngle(UP, angle)
   camera.position.copy(home.lookAt).add(driftVec)
   camera.lookAt(home.lookAt)

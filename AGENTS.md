@@ -24,7 +24,7 @@ milojevicdupontnikola.github.io/
     ├── footprints.geojson          # Raw source data (EPSG:3035, uncentered)
     ├── public/                     # Vite static dir: imgs/ (copy of root imgs/), footprints_centered.geojson (git-ignored copy)
     ├── src/
-    │   ├── main.js                 # Scene, camera, intro, labels, hover/click/tap, sections, project mode, readout, drift
+    │   ├── main.js                 # Scene, camera, intro, labels, hover/click/tap, sections, project mode, drift
     │   ├── loadBuildings.js        # GeoJSON fetch, extrusion, glow, colors, target/extra detection by id
     │   ├── waveShader.js           # Vertex + fragment shader for the wave overlay (lens distortion bubble)
     │   ├── pixelReveal.js          # Pixel reveal (grid of DOM cells, GSAP) of the Contact and project images
@@ -33,12 +33,11 @@ milojevicdupontnikola.github.io/
     │   ├── layout.js               # COMPACT_QUERY, SIDE_SHEET_QUERY (mirrored in style.css); isCompact() states the rule readably
     │   ├── cameraFit.js            # homeCamera() aspect-aware pose, fitExtent()
     │   ├── pick.js                 # nearestTarget(): tap picking within 40px
-    │   ├── readout.js              # placeReadout(): positions the year readout inside the viewport
     │   ├── introState.js           # sessionStorage flag for the session skip
     │   ├── drift.js                # Pure idle-drift model (createDrift)
     │   ├── style.css               # All styling: desktop first, compact @media block, .no-js/.no-webgl plain page
     │   └── fonts/                  # noto-sans-math-arrow.woff2 (one-glyph subset) + README (OFL note)
-    └── tests/                      # Vitest: cameraFit, css, drift, introState, layout, pick, readout, typewriter
+    └── tests/                      # Vitest: cameraFit, css, drift, introState, layout, pick, typewriter
 ```
 
 ## Branch Management
@@ -132,7 +131,7 @@ Full intro takes **~22s** from page load until clickable. Extrusion runs only du
 
 ## Subtitles and Title
 
-Three subtitle lines type at the top right (right-aligned, 30ms/char; centered in compact), each held 2s, then fade away:
+Three subtitle lines type at the top right (right-aligned, 30ms/char; centered in compact), each held 2s (in compact they sit at the top, where the title later types):
 1. `Where sensing our environment produced digital representations...`
 2. `...using AI critically to enhance sense-making capabilities...`
 3. `...to target action on socio-environmental challenges.`
@@ -167,10 +166,6 @@ Project extras (only labelled/clickable in project mode, ids in `PROJECT_EXTRA_I
 - **Layering**: canvas base; CSS2D labels z-index 10; title/subtitle 20; side panels 25; project info 30
 - **CSS2DRenderer**: the layer is `pointer-events: none`; the main labels are `pointer-events: auto` once visible (click opens their section, hover keeps the building hovered); project labels are not clickable. Labels are monospace uppercase white with black stroke
 - **Touch CSS**: no text-size inflation, `overscroll-behavior: none` on the page (scrolling sheets use `contain`), no tap highlight / selection / callout on canvas and labels, `touch-action: manipulation` on canvas, labels and buttons. Pinch zoom is not disabled
-
-## Construction-Year Readout
-
-Hovering (mouse) or tapping (touch, shown 2.5s) an ordinary building shows `built <year>` in `#year-readout`, placed above the point by `placeReadout()` and kept inside the viewport. Hidden when the scene starts moving.
 
 ## Idle Drift
 
@@ -220,7 +215,7 @@ IBM Plex Mono 400/700 from `@fontsource/ibm-plex-mono` (bundled by Vite, no thir
 
 ## Tests
 
-`cd source && npm test` (Vitest, pure modules): `cameraFit` (home pose, fitExtent), `css` (vh fallback before every dvh), `drift`, `introState`, `layout` (including that `COMPACT_QUERY` equals the CSS query), `pick`, `readout`, `typewriter`. Rendering, panels and animation are checked by hand in the browser (375×812, 768×1024, 1280×800).
+`cd source && npm test` (Vitest, pure modules): `cameraFit` (home pose, fitExtent), `css` (vh fallback before every dvh), `drift`, `introState`, `layout` (including that `COMPACT_QUERY` equals the CSS query), `pick`, `typewriter`. Rendering, panels and animation are checked by hand in the browser (375×812, 768×1024, 1280×800).
 
 ## Build Config
 
