@@ -462,24 +462,27 @@ ul { list-style: none; }
   white-space: nowrap;
 }
 
-/* [ replay intro ]: small and grey just above the tagline, on every screen.
+/* [ replay intro ]. Desktop: in the bottom-right corner, where [ skip ] was,
+   same lettering but grey, white on hover. Compact: small and grey, centred just above the tagline
+   (rule below).
    Gone while a section or project mode is open. */
 #replay-intro {
   position: fixed;
-  left: 50%;
-  bottom: calc(3vh + var(--tagline-h, 3em) + 6px + env(safe-area-inset-bottom));
-  bottom: calc(3dvh + var(--tagline-h, 3em) + 6px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom);
   z-index: 20;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 12px 20px;
   border: 0;
   background: none;
   color: #888;
   font: inherit;
-  font-size: 11px;
-  letter-spacing: 1px;
+  font-size: var(--close-size);
+  font-weight: 700;
+  letter-spacing: 2px;
   white-space: nowrap;
   cursor: pointer;
+  transition: color 0.2s;
 }
 #replay-intro:hover { color: #fff; }
 #replay-intro:focus-visible { outline: 1px solid #fff; outline-offset: 2px; color: #fff; }
@@ -553,6 +556,18 @@ ul { list-style: none; }
   .is-info-open .building-label--extra:not(.is-current) { opacity: 0; }
 
   .project-list button { min-height: 44px; letter-spacing: 1px; }
+  #replay-intro {
+    right: auto;
+    left: 50%;
+    bottom: calc(3vh + var(--tagline-h, 3em) + 6px + env(safe-area-inset-bottom));
+    bottom: calc(3dvh + var(--tagline-h, 3em) + 6px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    min-height: 0;
+    padding: 6px 10px;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 1px;
+  }
   /* [ skip ] sits just above where the tagline will type */
   #skip-intro {
     bottom: calc(3vh + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
