@@ -1,7 +1,15 @@
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @import '@fontsource/ibm-plex-mono/latin-700.css';
-/* Plex's latin subset has no U+2192; the tagline arrow keeps Noto Sans Math. */
-@import '@fontsource/noto-sans-math/latin-400.css';
+/* Plex's latin subset has no U+2192; the tagline arrow keeps Noto Sans Math,
+   self-hosted as a one-glyph subset (see src/fonts/README.md). */
+@font-face {
+  font-family: 'Noto Sans Math';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./fonts/noto-sans-math-arrow.woff2') format('woff2');
+  unicode-range: U+2192;
+}
 
 /* Desktop layout first; the compact layout (phones, portrait, short
    landscape) is the @media block near the end. Its query string must stay

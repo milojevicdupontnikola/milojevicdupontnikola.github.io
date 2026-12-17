@@ -1,29 +1,44 @@
 # New Website — Landing Page
 
-Full-screen 3D geospatial landing page with 320 extruded Dutch building footprints rendered in Three.js on a black background, with an animated intro sequence, typewriter subtitle/title overlays, and interactive About/Projects/Info panels.
+Full-screen 3D geospatial landing page with 320 extruded Dutch building footprints rendered in Three.js on a black background, with an animated (skippable) intro, typewriter subtitle/title overlays, a five-section nav (About, Projects, Topics, Skills, Contact) and a desktop and a compact (phone) layout. All text lives once, in `source/index.html`; JavaScript only animates it.
 
-**Status**: live on GitHub Pages at `https://milojevicdupontnikola.github.io/`, served from the `new-website` branch.
+**Status**: live on GitHub Pages at `https://milojevicdupontnikola.github.io/`, served from the `new-website` branch. Phone-support work was done on the `phone-support` branch.
 
 ## File Structure
 
 ```
 milojevicdupontnikola.github.io/
-├── index.html                      # Entry point, loads assets/index.js
-├── assets/index.js                 # Built Three.js bundle (~603KB)
-├── footprints_centered.geojson     # 320 building footprints (EPSG:3035, centered)
+├── index.html                      # BUILT entry point (copy of source/dist/index.html)
+├── assets/                         # BUILT output: index.js, index.css, font files (replaced wholesale on deploy)
+├── imgs/                           # Deployed images (webp: profile, EUBUCCO, DBSM, RAF_1922, data_gaps, thesis; og.jpg preview)
+├── footprints_centered.geojson     # 320 building footprints (EPSG:3035, centered, 2-decimal coords, compact JSON)
 ├── .nojekyll                       # Disables Jekyll on GitHub Pages
 ├── AGENTS.md                       # This file — project context
 ├── google22f79760268f6855.html     # Google Search Console verification (master)
-├── source/                         # Vite dev project (all source files)
-│   ├── src/main.js                 # Scene, camera, animation, labels, hover/click, panels, wave overlay
-│   ├── src/loadBuildings.js        # GeoJSON fetch, extrusion, glow, colors
-│   ├── src/waveShader.js           # Vertex + fragment shader for wave overlay (lens distortion bubble)
-│   ├── index.html                  # Dev entry point (loads /src/main.js)
-│   ├── vite.config.js              # Vite config (esnext target, stable filename)
-│   ├── package.json                # prebuild copies geojson to public/ first, GSAP dep
-│   ├── public/.gitkeep             # geojson copied here by prebuild during dev
-│   ├── prepare_data.py             # Python script to center GeoJSON coords
-│   └── footprints.geojson          # Raw source data (EPSG:3035, uncentered)
+├── docs/superpowers/               # Specs and plans for the phone-support work
+└── source/                         # Vite dev project (all source files)
+    ├── index.html                  # Dev entry point: ALL page text, head metadata, loads /src/main.js
+    ├── vite.config.js              # Vite config (esnext target, stable asset filenames)
+    ├── package.json                # predev/prebuild copy the geojson to public/; scripts dev/build/test
+    ├── prepare_data.py             # Centers the raw GeoJSON, rounds coords, writes ../footprints_centered.geojson
+    ├── footprints.geojson          # Raw source data (EPSG:3035, uncentered)
+    ├── public/                     # Vite static dir: imgs/ (copy of root imgs/), footprints_centered.geojson (git-ignored copy)
+    ├── src/
+    │   ├── main.js                 # Scene, camera, intro, labels, hover/click/tap, sections, project mode, readout, drift
+    │   ├── loadBuildings.js        # GeoJSON fetch, extrusion, glow, colors, target/extra detection by id
+    │   ├── waveShader.js           # Vertex + fragment shader for the wave overlay (lens distortion bubble)
+    │   ├── pixelReveal.js          # Canvas pixel-reveal of the Contact and project images
+    │   ├── typewriter.js           # typeInto(): types an element's own text with a cursor (text stays in HTML)
+    │   ├── panels.js               # createPanel(): open/close, [data-close], Esc, dialog role, focus in/out
+    │   ├── layout.js               # isCompact(), COMPACT_QUERY, SIDE_SHEET_QUERY (mirrored in style.css)
+    │   ├── cameraFit.js            # homeCamera() aspect-aware pose, fitExtent()
+    │   ├── pick.js                 # nearestTarget(): tap picking within 40px
+    │   ├── readout.js              # placeReadout(): positions the year readout inside the viewport
+    │   ├── introState.js           # sessionStorage flag for the session skip
+    │   ├── drift.js                # Pure idle-drift model (createDrift)
+    │   ├── style.css               # All styling: desktop first, compact @media block, .no-js/.no-webgl plain page
+    │   └── fonts/                  # noto-sans-math-arrow.woff2 (one-glyph subset) + README (OFL note)
+    └── tests/                      # Vitest: cameraFit, drift, introState, layout, pick, readout, typewriter
 ```
 
 ## Branch Management
@@ -36,22 +51,47 @@ git checkout new-website
 
 ## Build & Deploy
 
+Node 20. `npm test` needs Node >= 20.19 (Vitest 4).
+
 ```sh
 cd source
-npm run build
-cp dist/assets/index.js ../assets/index.js
+npm test && npm run build
+rm -rf ../assets && cp -r dist/assets ../assets
 cp dist/index.html ../index.html
 ```
 
-The site updates automatically on GitHub Pages after pushing `new-website`.
+Only `assets/` and `index.html` at the root are replaced. `footprints_centered.geojson` and `imgs/` at the root are the canonical copies (Vite also copies `public/` into `dist/`; do not copy those over). Images exist in both `imgs/` (deployed) and `source/public/imgs/` (dev/build input); keep them in step. The site updates automatically on GitHub Pages after pushing `new-website`. All asset paths are root-absolute (`/assets/...`, `/imgs/...`), so the site must be served from the domain root. Check a build locally with `python3 -m http.server 4173` in the repo root.
+
+### Absolute URLs (canonical, Open Graph)
+
+`source/index.html` `<head>` has `canonical`, `og:url` and `og:image` as `https://milojevicdupontnikola.github.io/...`. When the custom domain arrives, change those three (search the file for `milojevicdupontnikola.github.io`), rebuild and redeploy. `og:image` is `/imgs/og.jpg` (1200x630, screenshot of the finished desktop state; retake it if the look changes). Also add a `CNAME` file then.
 
 ## Quick Dev
 
 ```sh
 cd source
 npm install
-npm run dev      # Vite dev server at localhost:5173, auto-reloads on changes
+npm run dev      # Vite dev server at localhost:5173 (predev copies the geojson to public/)
+npm test         # Vitest (pure modules)
 ```
+
+`.claude/launch.json` defines the `site-dev` configuration for the same server.
+
+## Layouts
+
+Desktop is the original design. **Compact** (phones, portrait, short landscape) is `isCompact(w, h)`: `width < 768 || height > width || height < 500`, expressed as `COMPACT_QUERY` in `layout.js`, repeated verbatim in the `@media` query of `style.css` (a test checks they match) and read in `main.js` with `matchMedia`, so CSS and JS never disagree. `SIDE_SHEET_QUERY` (landscape and `max-height: 499.98px`) is the short-landscape sub-case.
+
+Compact differences:
+- Camera: `homeCamera({ aspect, fitHalfWidth })` returns the desktop pose `[0, 280, 540]` for aspect >= ~1.19; for narrower aspects it pulls back to fit the city width (`fitHalfWidth` is measured from the city box) and tilts the elevation from the desktop angle toward 55 degrees at aspect 0.5. `camera.setViewOffset` moves the city's screen centre to 42% of the viewport height (`COMPACT_CITY_CENTRE`); raycasting stays exact because the offset is in the projection.
+- Sections (About, Contact, Skills, Topics) open as full-screen sheets; the city does not slide.
+- Project mode uses a bottom sheet (side sheet in short landscape) and a camera direction `PROJ_DIR_COMPACT`; the top title is hidden and the tagline hidden in project mode.
+- Resizing or rotating re-fits camera, open panels and project pose live.
+
+## Navigation
+
+- `<nav id="nav">` (About, Projects, Topics, Skills, Contact + `replay intro`) is real buttons, hidden until the intro finishes, `data-open` attributes name the section. It is the keyboard and screen-reader route; the 3D labels and canvas are `aria-hidden` and clicking the labelled buildings does the same.
+- Sections: `about` (right panel, slides city left), `contact` (left panel with portrait), `skills` and `topics` (box-grid panels, plain headings), plus Projects.
+- Panels are static HTML (`.side-panel`, `#project-bar`, `#info-panel`); `createPanel()` adds `role="dialog"`, `is-open`, Esc to close, focus into the panel on open and back to the opener on close. One mode at a time, blocked during transitions; `clickBlockUntil` ignores clicks for 350 ms after a panel finishes opening.
 
 ## Intro Animation (Event-Driven State Machine)
 
@@ -68,128 +108,113 @@ After 2.5s, the animation switches to an event-driven state machine (states 0–
 | 6 | GLOW+SUB3 | 2s after extrude starts | Target buildings: instant highlight color + sine-wave pulsing. Third subtitle types. |
 | 7 | SUB3_HOLD | typing done | 2s hold |
 | 8 | TITLE | hold done | Title typewriter: line 1 at 30ms/char, line 2 at 25ms/char |
-| 9 | DONE | 1s after title done | Labels visible (opacity 0.95), hover/click/bounce enabled |
+| 9 | DONE | 1s after title done | Labels visible, nav shown, hover/click/bounce enabled |
 
-Full intro animation takes **~22s** from page load until clickable (2.5s initial + ~19s state machine + 1s final delay).
+Full intro takes **~22s** from page load until clickable. Extrusion runs only during state 5, never repeats.
 
-Extrusion runs only during state 5, never repeats. Glow activation is instant (no 1s lerp) with immediate sine-wave pulsing.
+### Skip, session skip, replay
+
+- `finishIntro()` (idempotent) jumps to the finished state: stops typewriters and the wave tween, sets colors, extrusion, glows, titles, shows labels/nav/project list and the replay button, hides the skip button, sets state 9 and `animDone`.
+- A `[ skip ]` button (`#skip-intro`, shown from the start) and Esc call it.
+- Seen once in this browser session (`sessionStorage` key `introSeen`, via `introState.js`) or `prefers-reduced-motion`: the page starts directly in the finished state with a fade-in (`is-fading-in`). Storage that throws is tolerated.
+- `replay intro` button in the nav clears the flag and reloads.
+- A `#loading` line shows while the geojson loads.
 
 ### Wave Overlay
 
-- Renders buildings in dark state on overlay render target, then reveals via GSAP-animated bubble (round lens distortion, `radius` 0→1.6, `origin` at screen center)
-- Custom `ShaderMaterial` with `getCoverUV` (fill-screen texture mapping), `getLensDistortion` (UV displacement around origin), and `linearToSRGB()` for correct sRGB output (Three.js r170 doesn't auto-encode custom ShaderMaterial)
-- Render targets sized with `renderer.getDrawingBufferSize()` (physical pixels, not CSS px) to avoid Retina color shift
-- When `overlayActive` is true, only the overlay renders (skips main scene) — avoids blending artifacts
-- Subtitle 2 types and holds (states 2–3) before the wave, so the wave plays during a moment with typewriter on screen
+- Renders buildings in dark state on an overlay render target, then reveals via a GSAP-animated bubble (round lens distortion, `radius` 0→1.6, `origin` at screen center)
+- Custom `ShaderMaterial` with `getCoverUV`, `getLensDistortion` and `linearToSRGB()` (Three.js r170 doesn't auto-encode custom ShaderMaterial)
+- Render targets sized with `renderer.getDrawingBufferSize()` (physical pixels)
+- While `overlayActive`, only the overlay renders (skips main scene)
 
-## Subtitles
+## Subtitles and Title
 
-Three-line subtitle sequence types at the top-right (right-aligned, 16px, 30ms/char):
+Three subtitle lines type at the top right (right-aligned, 30ms/char; centered in compact), each held 2s, then fade away:
 1. `Where sensing our environment produced digital representations...`
 2. `...using AI critically to enhance sense-making capabilities...`
 3. `...to target action on socio-environmental challenges.`
 
-Each holds for 2s after completing before the next phase.
-
-## Title Overlay
-
-Fixed, centered monospace (24px, bold 700, letter-spacing 2px). Types at 30ms/char (line 1) then 25ms/char (line 2):
-
-- **Top 3%**: `Nikola Milojevic-Dupont – Scientific Consulting`
-- **Bottom 3%**: `Geospatial Data + AI  →  Climate + Cities` (→ renders in Noto Sans Math)
-
-Terminal cursor (blinking █) on all typewriter animations. 1s pause after title complete before enabling labels/bounce/hover/click.
+Title overlay (fixed, centered, monospace bold): top `Nikola Milojevic-Dupont – Scientific Consulting`, bottom `Geospatial Data + AI  →  Climate + Cities`. All of it is HTML (`.title-line.typed`, `#subtitle [data-sub]`); `typeInto()` types the element's own text, with a blinking █ cursor. The arrow is `<span class="arrow">` in the self-hosted Noto Sans Math subset (see Fonts).
 
 ## Target Buildings
 
-| Label | Building ID | Glow Color | Extras |
-|-------|-------------|------------|--------|
-| ABOUT | `NL32B_N326E397_Y2596.6553_X3343.2809` | warm orange `#ff8800` | — |
-| PROJECTS | `NL32B_N326E397_Y2400.9044_X3394.3630` | blue `#6688ff` | — |
-| EUBUCCO | `NL32B_N326E397_Y2442.3019_X3430.7208` | green `#44dd88` | Detected by ID, extra building in project mode |
-| DBSM | `NL32B_N326E397_Y2450.6257_X3407.2096` | purple `#8844dd` | Detected by ID, extra building in project mode |
+Targets are found by feature id in `loadBuildings.js`; each gets a label, a highlight color and pulsing neon glow.
 
-Target buildings (About + Projects) are hidden until the title typewriter completes + 1s pause. EUBUCCO/DBSM are labelled at 16px (vs 14px for About/Projects), synced lower bounce (`sin(elapsed * 1.5) * 2`).
+| Label | Glow color |
+|-------|------------|
+| About | warm orange `#ff8800` |
+| Projects | blue `#6688ff` |
+| Contact | `#ee6677` |
+| TOPICS | `#aa66cc` |
+| SKILLS | `#44cccc` |
+
+Project extras (only labelled/clickable in project mode, ids in `PROJECT_EXTRA_IDS`): EUBUCCO `#44dd88`, DBSM `#8844dd`, AI Climate Institute `#dd8844`, CCAI's Data Gaps `#44aadd`, Academic Research `#dd6677`.
 
 ## Key Technical Details
 
-- **Node 20**, **Three.js 0.170.0**, **Vite 5.4.21**
-- **Camera**: Perspective 45°, default at (0, 280, 540), looking at origin
-- **Buildings**: ExtrudeGeometry with `rotation.x = -PI/2` (maps northing → -Z)
-- **Heights**: top 15% by area get 20–25m, rest get 10–15m (randomized)
-- **Colors**: mapped from year range 1630–2009 via earth-tone ramp (navy → teal → amber)
-- **Saturation**: targets/extras 1.8× (highlight), others 0.75× (normal), via HSL
-- **White edges**: shared `LineBasicMaterial` on `EdgesGeometry`, fades in at phase 1 (0.8–2.3s)
-- **Neon glow**: 3 layers per glowing building, `AdditiveBlending`, scales 1.008/1.02/1.04, sine-wave pulsing
-- **Extrusion**: `mesh.scale.z` and `line.scale.z` animate 0→1
-- **Container group**: scene slides via `container.position.x` for About mode (not camera position)
-- **Raycaster**: on pointermove after animDone, checks both main targets + project extras
-- **Hover**: glow intensity ×1.8, fill lerps 40% toward white. Canvas cursor set to `pointer`.
-- **About/Projects mode**: mutually exclusive via guards, blocked during transitions
+- **Node 20**, **Three.js 0.170.0**, **Vite 5.4**, **GSAP**, **Vitest 4** (dev)
+- **Camera**: perspective 45°; home pose from `homeCamera()` (desktop `(0, 280, 540)`), looking at origin
+- **Buildings**: ExtrudeGeometry with `rotation.x = -PI/2` (northing → -Z); heights: top 15% by area 20–25m, rest 10–15m, randomized with `Math.random()` per load
+- **Colors**: year range 1630–2009 through a navy → teal → amber ramp; saturation 1.8× for targets/extras, 0.75× otherwise
+- **Edges**: shared white `LineBasicMaterial`, fades in at 0.8–2.3s
+- **Glow**: 3 additive layers per glowing building (scales 1.008/1.02/1.04), sine pulsing
+- **Container group**: scene slides/scales via `container` for About-like sections (desktop)
+- **Hover (mouse only)**: glow ×1.8, fill 40% toward white, pointer cursor. Touch has no hover; a tap picks the nearest target within 40px (`pick.js`).
+- **Bounce**: main labels `sin(elapsed * 1.5 + centroid.x) * 4`; extras `sin(elapsed * 1.5) * 2`
+- **Layering**: canvas base; CSS2D labels z-index 10; title/subtitle 20; side panels 25; project info 30
+- **CSS2DRenderer**: `pointer-events: none`; labels monospace uppercase white with black stroke
 
-## About Section
+## Construction-Year Readout
 
-**Trigger**: Click the ABOUT building after intro completes.
+Hovering (mouse) or tapping (touch, shown 2.5s) an ordinary building shows `built <year>` in `#year-readout`, placed above the point by `placeReadout()` and kept inside the viewport. Hidden when the scene starts moving.
 
-**Behavior**:
-- Container slides left (x: 0 → -200) over 1.2s easeInOutQuad. Title/labels fade out.
-- About panel (fixed, right 44%, full height, z-index 25) slides in from right
-- 900ms delay, then "About" heading typewrites at 30ms/char with terminal cursor
-- Body text fades in 0.6s after heading finishes. `[ close ]` reverses everything.
+## Idle Drift
 
-**Body content**: 9 paragraphs (14px monospace, line-height 1.7, letter-spacing 0.5px). Bullet points (indices 3–5) bold.
+After 4s without input (`pointermove`, `pointerdown`, `keydown`, `wheel`, `touchstart`) and only while the finished scene is at rest (no panel, no animation, not reduced motion), the camera orbits the look-at point about the vertical axis by `sin(t * 0.1) * 3°`, easing in over 2s; input eases it back over 0.6s. Model in `drift.js` (pure, tested). A gap between frames > 0.5s (hidden tab) counts as activity, so the drift restarts from zero instead of jumping. `home` is never modified; `stopDrift()` snaps the camera back to it.
 
-**Styling**: `padding: 4% 8%`, `overflow-y: auto`, close button `margin-top: 6px`.
+## About / Contact / Skills / Topics Panels
+
+- Desktop: city slides (About: x -200, scale 0.8; Contact: +120; Topics: +200; Skills: -200) over 1.2s easeInOutQuad while the panel slides in; title/labels fade. After 900ms the heading types (About, Contact); body text fades in after; Skills/Topics have a static heading and only the close button fades in.
+- Compact: full-screen sheet, no slide.
+- Close via `[ close ]` or Esc reverses everything. The Contact photo and project images appear with a pixel reveal (`pixelReveal.js`).
+- Body text is monospace 14px (`--body-size`), line-height 1.7; About bullets (`.about-expertise`) bold.
 
 ## Project Mode
 
-**Trigger**: Click the PROJECTS building after intro completes.
+**Trigger**: PROJECTS building, nav button, or label, after the intro.
 
-**Behavior**:
-- Camera zooms to frame the combined bounding box of Projects + EUBUCCO + DBSM buildings
-- Camera moves to anticlockwise offset `(-200, 320, 450)` normalized, distance = `boxWidth × 1.4 / 2tan(hFov/2)`
-- Elevation ~35°, camera animation over 1s easeInOutQuad
-- "Projects" heading typewrites at 30ms/char with terminal cursor (centered, `bottom: 18%`)
-- `[ close ]` at `bottom: 10%` — reverses camera, resets labels
+- Camera frames the combined box of Projects + the five project buildings from `PROJ_DIR` (-200, 320, 450 normalized; `PROJ_DIR_COMPACT` in compact) over 1s easeInOutQuad. "Recent Projects" heading types; `#project-bar` has a button per project (`.project-list`, same effect as clicking the building) and `[ close ]`. Esc closes (an open info panel first).
+- Selecting a project opens `#info-panel article[data-project=...]`: an `.info-card` (heading typewriter, body, `[ close ]`) with an `.info-figure` image (pixel reveal). Desktop: card next to the building in screen space, image beside it (`data-image-side="left"` flips); compact: bottom sheet (side sheet in short landscape). Switching projects closes the current one and opens the new one.
+- Five projects: EUBUCCO, DBSM, AI Climate Institute, CCAI's Data Gaps, Academic Research (links open in a new tab with `rel="noopener"`).
+- Extra labels and clickability exist only in project mode.
 
-**EUBUCCO/DBSM panels**: clicking either opens a black info panel (43% × 66%, z-index 30, feather-edged mask). Screen-space position: adjacent to building, flips to left if near right edge, vertically screen-centered. Typewriter heading + fade-in body + `[ close ]`. No overlap with PROJECTS title (clamped to `74vh`). Extra labels hidden outside project mode, shown at `opacity: 1` during.
+## Fallback Page
 
-**Hover/click**: `closestExtra` tracked by raycaster distance. Both extras clickable — cycling supported when both hovered. `openInfoPanel` supports switching (closes current, opens new). Canvas cursor shows pointer on hover.
+`<html class="no-js">` is removed by an inline script. Without JavaScript, or if WebGL or the geojson fails (`main.js` adds `no-webgl`, removes `#loading`, stops), `style.css` shows the same HTML as a plain scrolling page (every section, project and image visible, no canvas, nav or close buttons).
+
+## Accessibility
+
+Real headings and buttons, `aria-label`s on sections, panels as dialogs with focus management, visible `:focus-visible` outlines, canvas/labels `aria-hidden`, `lang="en"`, image alt texts, `prefers-reduced-motion` skips the intro and drift.
+
+## Fonts
+
+IBM Plex Mono 400/700 from `@fontsource/ibm-plex-mono` (bundled by Vite, no third-party requests). Plex's latin subset lacks U+2192, so the tagline arrow uses `src/fonts/noto-sans-math-arrow.woff2`, a subset of Noto Sans Math (OFL) containing only that glyph, declared in `style.css` with `unicode-range: U+2192`, `font-display: block`. Nothing is loaded from Google. To regenerate: `pyftsubset <noto-sans-math-latin-400-normal.woff2> --unicodes=U+2192 --flavor=woff2 --output-file=src/fonts/noto-sans-math-arrow.woff2`.
+
+## Head Metadata
+
+`description`, `theme-color #000000`, `canonical`, Open Graph (`og:type/title/description/url/image`) and `twitter:card=summary_large_image` are in `source/index.html`; viewport has `viewport-fit=cover` (the CSS uses `env(safe-area-inset-*)`).
 
 ## GeoJSON Data
 
-- Source: 320 Dutch building footprints from EUBUCCO (EPSG:3035)
-- Coordinates centered at origin via `prepare_data.py`
-- Each feature: `id` (string), `year` (integer 1630–2009)
-- Single canonical file at repo root; copied to `source/public/` by prebuild
+- Source: 320 Dutch building footprints from EUBUCCO (EPSG:3035). Each feature has `id` (string) and `year` (1630–2009) in `properties` (other columns present but unused).
+- `prepare_data.py` (run in `source/`, needs geopandas) centers the raw file, rounds coordinates to 2 decimals (1 cm) and writes compact JSON to the repo-root `footprints_centered.geojson` (~625 KB; the unrounded pretty-printed version was ~1.7 MB).
+- Single canonical file at the repo root; copied to `source/public/` (git-ignored) by `predev`/`prebuild`.
+
+## Tests
+
+`cd source && npm test` (Vitest, pure modules): `cameraFit` (home pose, fitExtent), `drift`, `introState`, `layout` (including that `COMPACT_QUERY` equals the CSS query), `pick`, `readout`, `typewriter`. Rendering, panels and animation are checked by hand in the browser (375×812, 768×1024, 1280×800).
 
 ## Build Config
 
-- `vite.config.js`: `build.target: 'esnext'`, stable `entryFileNames: 'assets/index.js'`
-- `package.json`: prebuild copies geojson to `public/`
-
-## Animations & Layering
-
-| Element | Layer |
-|---------|-------|
-| WebGL canvas | base |
-| CSS2D labels | z-index 10 |
-| Title/subtitle overlay | z-index 20 |
-| About panel | z-index 25 |
-| EUBUCCO/DBSM info panels | z-index 30 |
-
-## CSS2DRenderer
-
-- `position: absolute`, `pointer-events: none` on container so clicks pass through to canvas
-- Individual label elements: `pointer-events: none` (rendered as overlay only)
-- Labels use monospace, uppercase, white + 2.5px black stroke, bold 900, letter-spacing 3px
-- Bounce: main labels `sin(elapsed * 1.5 + centroid.x) * 4`; extras `sin(elapsed * 1.5) * 2`
-
-## Info Panels (EUBUCCO / DBSM)
-
-- `position: fixed`, black background, `pointer-events: none` on outer (passes through to canvas)
-- Rectangular feather mask: two intersecting linear gradients (top/bottom + left/right), 20px feather
-- Close button: `pointer-events: auto`, hover glow
-- Screen-space position computed each frame via `Vector3.project(camera)`
-- Info data: EUBUCCO (paragraph about the scientific database) and DBSM (paragraph about the Digital Building Stock Model)
-- Panel opens from click handler (guarded by project mode), closes via close button or project mode exit
+- `vite.config.js`: `build.target: 'esnext'`, stable names `assets/index.js`, `assets/[name][extname]` (CSS and font files are emitted to `assets/` too)
+- `package.json`: `predev`/`prebuild` copy the geojson to `public/`

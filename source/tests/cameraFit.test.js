@@ -36,3 +36,11 @@ test('fitExtent: shift moves the extent centre onto the region centre', () => {
   expect(dx).toBeCloseTo(0.25, 10) // 0.5 -> 0.25
   expect(dy).toBeCloseTo(0.225, 10) // 0.5 -> 0.275
 })
+
+test('mid-range aspect gives an elevation between desktop and 55 degrees', () => {
+  const [x, y, z] = homeCamera({ aspect: 0.75, fitHalfWidth: 250 }).position
+  const elev = Math.atan2(y, z)
+  expect(x).toBe(0)
+  expect(elev).toBeGreaterThan(Math.atan2(280, 540))
+  expect(elev).toBeLessThan((55 * Math.PI) / 180)
+})

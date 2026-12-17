@@ -1,17 +1,207 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Nikola Milojevic-Dupont</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
-    canvas { display: block; }
-  </style>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math" rel="stylesheet">
+  <meta name="description" content="Nikola Milojevic-Dupont — freelance scientific consulting in geospatial data and AI for climate and cities, based in Berlin." />
+  <meta name="theme-color" content="#000000" />
+  <!-- Absolute URLs below: change https://milojevicdupontnikola.github.io/ when the custom domain arrives. -->
+  <link rel="canonical" href="https://milojevicdupontnikola.github.io/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Nikola Milojevic-Dupont — Scientific Consulting" />
+  <meta property="og:description" content="Freelance scientific consulting in geospatial data and AI for climate and cities, based in Berlin." />
+  <meta property="og:url" content="https://milojevicdupontnikola.github.io/" />
+  <meta property="og:image" content="https://milojevicdupontnikola.github.io/imgs/og.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <!-- Without JavaScript `no-js` stays and style.css shows the plain scrolling page. -->
+  <script>document.documentElement.classList.remove('no-js')</script>
   <script type="module" crossorigin src="/assets/index.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index.css">
 </head>
 <body>
+  <header>
+    <h1 id="title-top" class="title-line typed">Nikola Milojevic-Dupont – Scientific Consulting</h1>
+    <p id="title-bottom" class="title-line typed">Geospatial Data + AI  <span class="arrow">→</span>  Climate + Cities</p>
+    <div id="subtitle">
+      <p data-sub class="typed">Where sensing our environment produced digital representations...</p>
+      <p data-sub class="typed">...using AI critically to enhance sense-making capabilities...</p>
+      <p data-sub class="typed">...to target action on socio-environmental challenges.</p>
+    </div>
+  </header>
+
+  <nav id="nav" aria-label="Sections" hidden>
+    <button type="button" data-open="about">About</button>
+    <button type="button" data-open="projects">Projects</button>
+    <button type="button" data-open="topics">Topics</button>
+    <button type="button" data-open="skills">Skills</button>
+    <button type="button" data-open="contact">Contact</button>
+    <button type="button" id="replay-intro" hidden>replay intro</button>
+  </nav>
+
+  <main>
+    <section id="panel-about" class="side-panel" aria-label="About">
+      <div class="panel-inner">
+        <h2 class="typed">About</h2>
+        <div class="panel-body">
+          <p>I am a freelancer based in Berlin, Germany.</p>
+          <p>I am available for missions in the space of AI, geospatial data, climate change, urban planning – or an intersection of these topics.</p>
+          <p>My expertise includes:</p>
+          <ul class="about-expertise">
+            <li>Data science project implementation</li>
+            <li>Consulting, management, or auditing of AI for Climate projects</li>
+            <li>Development and delivery of education programs</li>
+          </ul>
+          <p>My work has broadly investigated the pathway from research to deployment of AI systems for climate action in cities, focusing on narratives, data needs, tool development, and practical deployment considerations. I have particular expertise in geospatial data science, gained, for example, from leading the development of the EUBUCCO building stock dataset (eubucco.com).</p>
+          <p>I hold a PhD from the Technical University Berlin and wrote my doctoral dissertation on “Geospatial artificial intelligence for scaling low-carbon planning” under the supervision of Felix Creutzig. I worked for 7 years in Felix Creutzig’s lab at MCC Berlin, now part of the renowned Potsdam Institute for Climate Impact Research (PIK).</p>
+          <p>I am also a founding member of Climate Change AI (CCAI), a global non-profit aiming to catalyze impactful work at the intersection of climate change and machine learning, where I have taken on various roles, including chairing the organization’s educational content committee and being a member of its board of directors.</p>
+        </div>
+        <button type="button" class="close-btn" data-close>[ close ]</button>
+      </div>
+    </section>
+
+    <section id="panel-contact" class="side-panel" aria-label="Contact">
+      <div class="panel-inner">
+        <h2 class="typed">Contact</h2>
+        <div class="panel-body">
+          <p>milojevicdupont (at) pm.me</p>
+        </div>
+        <div class="contact-figure reveal-figure">
+          <img src="/imgs/profile.webp" alt="Portrait photo of Nikola Milojevic-Dupont" />
+        </div>
+        <button type="button" class="close-btn" data-close>[ close ]</button>
+      </div>
+    </section>
+
+    <section id="panel-skills" class="side-panel grid-panel" aria-label="Skills">
+      <div class="panel-inner">
+        <h2>SKILLS</h2>
+        <ul class="box-grid">
+          <li><span>Applied Machine<br>Learning</span></li>
+          <li><span>Geospatial Data<br>Engineering</span></li>
+          <li><span>Desk Research /<br>Writing</span></li>
+          <li><span>Education</span></li>
+          <li><span>Project<br>Management</span></li>
+          <li><span>Design</span></li>
+        </ul>
+        <button type="button" class="close-btn" data-close>[ close ]</button>
+      </div>
+    </section>
+
+    <section id="panel-topics" class="side-panel grid-panel" aria-label="Topics">
+      <div class="panel-inner">
+        <h2>TOPICS</h2>
+        <ul class="box-grid">
+          <li><span>Spatial<br>Investigations</span></li>
+          <li><span>AI and Climate<br>(applications/impacts)</span></li>
+          <li><span>Geospatial AI<br>Development</span></li>
+          <li><span>Livable &amp;<br>Sustainable Cities</span></li>
+          <li><span>Science<br>Communication</span></li>
+          <li><span>Open Data<br>Strategies</span></li>
+        </ul>
+        <button type="button" class="close-btn" data-close>[ close ]</button>
+      </div>
+    </section>
+
+    <section id="project-bar" aria-label="Recent projects">
+      <h2 class="typed">Recent Projects</h2>
+      <div class="project-list" hidden>
+        <button type="button" data-project="EUBUCCO">EUBUCCO</button>
+        <button type="button" data-project="DBSM">DBSM</button>
+        <button type="button" data-project="AI Climate Institute">AI Climate Institute</button>
+        <button type="button" data-project="CCAI's Data Gaps">CCAI's Data Gaps</button>
+        <button type="button" data-project="Academic Research">Academic Research</button>
+      </div>
+      <button type="button" class="close-btn" data-close>[ close ]</button>
+    </section>
+
+    <section id="info-panel" aria-label="Project details">
+      <article data-project="EUBUCCO">
+        <div class="info-card">
+          <div class="info-scroll">
+            <h2 class="typed">EUBUCCO</h2>
+            <div class="info-body">
+              <p>EUBUCCO is a scientific database of individual building footprints for 322+ million buildings across the 27 European Union countries, Norway, Switzerland, and the UK. It is composed of 55 open datasets, including government registries (62.2%), OpenStreetMap (17.4%), and Microsoft building footprints (20.4%) that have been collected, harmonized, and validated.</p>
+            </div>
+            <button type="button" class="close-btn" data-close>[ close ]</button>
+          </div>
+        </div>
+        <div class="info-figure reveal-figure">
+          <img src="/imgs/EUBUCCO.webp" loading="lazy" alt="EUBUCCO website: European building stock characteristics in a common and open database for 322+ million individual buildings, over a map of building footprints" />
+        </div>
+      </article>
+
+      <article data-project="DBSM" data-image-side="left">
+        <div class="info-card">
+          <div class="info-scroll">
+            <h2 class="typed">DBSM</h2>
+            <div class="info-body">
+              <p>The EU Digital Building Stock Model (DBSM) provides a detailed and comprehensive and homogeneous geospatial database of individual buildings across the European Union. While primarily focused on energy-related characteristics, the model supports a broad range of applications. DBSM enables bottom-up solutions from individual building level to entire neighborhoods and national scales.</p>
+            </div>
+            <button type="button" class="close-btn" data-close>[ close ]</button>
+          </div>
+        </div>
+        <div class="info-figure reveal-figure">
+          <img src="/imgs/DBSM.webp" loading="lazy" alt="Digital Building Stock Model page in the European Commission JRC Data Catalogue" />
+        </div>
+      </article>
+
+      <article data-project="AI Climate Institute">
+        <div class="info-card">
+          <div class="info-scroll">
+            <h2 class="typed">AI Climate Institute</h2>
+            <div class="info-body">
+              <p>Preparation, coordination, delivery and curation of an online repository for a 3-day capacity building event in Belém, Brazil, together with the CCAI leadership. Curriculum designed to provide a critical understanding of how AI can be applied ethically, effectively, and in context to mitigate and adapt to the climate crisis.</p>
+              <p>Work for CCAI and Open Society Foundation; with support from the COP30 Presidency and Brazilian Ministry of Foreign Affairs, and others.</p>
+              <p><a href="https://www.climatechange.ai/events/ai_climate_institute" target="_blank" rel="noopener">event</a> • <a href="https://www.climatechange.ai/events/ai_climate_institute/repository" target="_blank" rel="noopener">resource repository</a></p>
+            </div>
+            <button type="button" class="close-btn" data-close>[ close ]</button>
+          </div>
+        </div>
+        <div class="info-figure reveal-figure">
+          <img src="/imgs/RAF_1922.webp" loading="lazy" alt="Nikola Milojevic-Dupont presenting to participants at the AI Climate Institute in Belém" />
+        </div>
+      </article>
+
+      <article data-project="CCAI's Data Gaps">
+        <div class="info-card">
+          <div class="info-scroll">
+            <h2 class="typed">CCAI's Data Gaps</h2>
+            <div class="info-body">
+              <p>Auditing and consolidation of an online repository aiming to identify and catalog critical data gaps that impede AI/ML applications in addressing climate change, and lay out pathways for filling these gaps.</p>
+              <p>Work for CCAI and Google DeepMind.</p>
+              <p><a href="https://www.climatechange.ai/dev/datagaps" target="_blank" rel="noopener">Learn more</a></p>
+            </div>
+            <button type="button" class="close-btn" data-close>[ close ]</button>
+          </div>
+        </div>
+        <div class="info-figure reveal-figure">
+          <img src="/imgs/data_gaps.webp" loading="lazy" alt="Climate Change AI Data Gaps repository, listing machine learning use cases with their data gap types" />
+        </div>
+      </article>
+
+      <article data-project="Academic Research">
+        <div class="info-card">
+          <div class="info-scroll">
+            <h2 class="typed">Academic Research</h2>
+            <div class="info-body">
+              <p>My work has broadly investigated the pathway from research to deployment of AI systems for climate action in cities, focusing on narratives, data needs, tool development, and practical deployment considerations. <a href="https://scholar.google.com/citations?user=49xLPo8AAAAJ&amp;hl=de" target="_blank" rel="noopener">Google Scholar</a></p>
+              <p>I am co-author of the foundational paper “Tackling Climate Change with Machine Learning” that contributed to start the research field of AI for Climate. <a href="https://dl.acm.org/doi/full/10.1145/3485128" target="_blank" rel="noopener">ACM</a></p>
+              <p>This thesis explores how the increasing availability of geospatial data on cities and artificial intelligence (AI) algorithms used to process them may provide new insights for addressing these urban planning issues. Indeed, available data now allows us to study building stocks, streets, and other urban land uses – together forming urban form – at high resolution, but also in a scalable way from neighborhoods to countries. We investigate whether this may help bridge the gap between localized and scalable urban climate solutions... <a href="https://depositonce.tu-berlin.de/items/da94c4cc-c088-4b8d-836e-5cfc37d2c149" target="_blank" rel="noopener">PhD thesis</a></p>
+            </div>
+            <button type="button" class="close-btn" data-close>[ close ]</button>
+          </div>
+        </div>
+        <div class="info-figure reveal-figure">
+          <img src="/imgs/thesis.webp" loading="lazy" alt="Title page of the doctoral thesis “Geospatial artificial intelligence for scaling low-carbon urban planning”, TU Berlin 2024" />
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <p id="loading">loading</p>
+  <div id="year-readout" hidden></div>
+  <button type="button" id="skip-intro" hidden>[ skip ]</button>
+
 </body>
 </html>

@@ -4,7 +4,9 @@
 // smoothly), with its weight easing in over `easeInS`. Input eases it back to
 // zero over `easeOutS`. Disabled (a mode open, an animation, reduced motion)
 // means zero at once, and the idle wait restarts when it is enabled again.
-export const DRIFT = { idleS: 4, easeInS: 2, easeOutS: 0.6, amplitudeDeg: 3, speed: 0.1 }
+// A gap between frames longer than `maxGapS` (hidden tab, suspended page) counts
+// as activity: the drift restarts from zero instead of jumping.
+export const DRIFT = { idleS: 4, easeInS: 2, easeOutS: 0.6, amplitudeDeg: 3, speed: 0.1, maxGapS: 0.5 }
 
 const AMPLITUDE = DRIFT.amplitudeDeg * Math.PI / 180
 const smooth = p => p * p * (3 - 2 * p)
@@ -15,6 +17,7 @@ export function createDrift() {
   let releaseAt = null // when the ease-back began (s)
   let releaseFrom = 0 // weight at that moment
   let weight = 0
+  let lastNow = null // time of the previous frame (s)
 
   function reset() {
     enabledSince = null
@@ -26,7 +29,10 @@ export function createDrift() {
 
   // Angle in radians at time `now` (s), given the time of the last input.
   function update(now, lastActivity, enabled) {
+    const gap = lastNow === null ? 0 : now - lastNow
+    lastNow = now
     if (!enabled) { reset(); return 0 }
+    if (gap > DRIFT.maxGapS) reset()
     if (enabledSince === null) enabledSince = now
     const idleFrom = Math.max(lastActivity, enabledSince)
     const idle = now - idleFrom
