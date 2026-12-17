@@ -218,7 +218,8 @@ window.addEventListener('resize', () => {
     // Open or entering: reframe the project buildings. An entry already
     // running keeps animating, toward the new pose.
     projectPose(projCamB, projOffB)
-    projOffA.copy(home.offset)
+    projLookB.copy(projCenter)
+    if (projectAnimDir === 1) projOffA.copy(home.offset)
     if (projectAnimDir === 0) {
       camera.position.copy(projCamB)
       camera.lookAt(projLookB)
@@ -644,13 +645,15 @@ const infoPanel = createPanel(infoPanelEl, { onClosed: onInfoPanelClosed })
 
 function openInfoPanel(extra) {
   if (projectAnimDir !== 0) return
-  if (infoPanel.isOpen()) {
+  const wasOpen = infoPanel.isOpen()
+  if (wasOpen) {
     if (infoTarget === extra) return
     switchingInfo = true // keeps is-info-open: no flash of the bar under the sheet
     infoPanel.close()
     switchingInfo = false
   }
   infoTarget = extra
+  for (const l of extraLabels) l.el.classList.toggle('is-current', l.extra === extra)
 
   if (infoArticle) infoArticle.classList.remove('is-active')
   const article = infoArticles.get(extra.label)
@@ -668,6 +671,7 @@ function openInfoPanel(extra) {
   clickBlockUntil = performance.now() + INFO_FADE * 1000 + CLICK_GRACE_MS
 
   infoPositionDirty = true
+  if (!wasOpen) reframeProject()
 
   if (reduceMotion()) {
     heading.classList.add('is-typed')
@@ -687,12 +691,14 @@ function openInfoPanel(extra) {
 
 function onInfoPanelClosed() {
   infoTarget = null
+  if (!switchingInfo) for (const l of extraLabels) l.el.classList.remove('is-current')
   if (!switchingInfo) document.documentElement.classList.remove('is-info-open')
   if (cancelInfoTyping) cancelInfoTyping()
   cancelInfoTyping = null
   for (const t of infoTimers) clearTimeout(t)
   infoTimers.length = 0
   if (infoFigure) hideFigure(infoFigure)
+  if (!switchingInfo) reframeProject()
 }
 
 // Desktop only: the card sits beside the buildings. Compact uses a sheet (CSS).
@@ -762,42 +768,72 @@ function openProjectMode() {
 
   // Measured now: the buildings have their full height after the intro.
   projectBox.setFromObject(projectsTarget.mesh)
-  for (const extra of projectExtras) projectBox.expandByObject(extra.mesh)
+  extrasBox.makeEmpty()
+  for (const extra of projectExtras) {
+    projectBox.expandByObject(extra.mesh)
+    extrasBox.expandByObject(extra.mesh)
+  }
 
   projCamA.copy(camera.position)
   projLookA.copy(home.lookAt)
   projOffA.copy(home.offset)
   projectPose(projCamB, projOffB)
-  projLookB.copy(projectBox.getCenter(projCenter))
+  projLookB.copy(projCenter)
+}
+
+// Compact: the project buildings sit in the middle of the screen, and move to
+// the top when a project's sheet covers the lower part (and back).
+const PROJ_REFRAME_DUR = 0.4
+function reframeProject() {
+  if (!projectActive || !isCompactNow()) return
+  projCamA.copy(camera.position)
+  projLookA.copy(projLookB)
+  projOffA.copy(projOffB)
+  projectPose(projCamB, projOffB)
+  projLookB.copy(projCenter)
+  projectAnimDir = 2
+  projectAnimStart = clock.getElapsedTime()
+  projectAnimDur = reduceMotion() ? 0 : PROJ_REFRAME_DUR
 }
 
 // Camera position and view offset framing the project buildings for the
-// current viewport. Desktop: as before, no offset. Compact: the buildings
-// fill a region below the title, above the project bar / bottom sheet (top
-// 45% of the screen) or, on short landscape screens, left of the side sheet.
+// current viewport; leaves the point to look at in projCenter. Desktop: the
+// Projects building and the project buildings, no offset. Compact: the row of
+// project buildings alone, close up, in the middle of the screen above
+// [ close ]; while a project is open, above the bottom sheet or, on short
+// landscape screens, left of the side sheet.
 function projectPose(position, offset) {
-  projectBox.getCenter(projCenter)
-  const size = projectBox.getSize(projSize)
+  const compact = isCompactNow()
+  const box = compact ? extrasBox : projectBox
+  box.getCenter(projCenter)
+  const size = box.getSize(projSize)
   const width = Math.max(size.x, size.z)
   const w = window.innerWidth
   const h = window.innerHeight
   const vFov = 45 * Math.PI / 180
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * (w / h))
   let d = Math.max((width * 1.4) / (2 * Math.tan(hFov / 2)), 15)
-  const dir = isCompactNow() ? PROJ_DIR_COMPACT : PROJ_DIR
+  const dir = compact ? PROJ_DIR_COMPACT : PROJ_DIR
   offset.set(0, 0)
-  if (isCompactNow()) {
-    // The title is faded out in compact project mode (style.css); leave room
-    // above the buildings for their two-line labels.
-    const top = 60 / h
-    const region = sideSheetQuery.matches
-      ? { left: 0.05, right: 0.47, top, bottom: 0.94 }
-      : { left: 0.06, right: 0.94, top, bottom: 0.45 }
+  if (compact) {
+    // The title is faded out in compact project mode (style.css). The regions
+    // leave room above the buildings for their two-line labels.
+    let region
+    const sheetUp = infoPanel.isOpen()
+    if (sideSheetQuery.matches) {
+      region = sheetUp
+        ? { left: 0.08, right: 0.44, top: 0.24, bottom: 0.9 }
+        : { left: 0.1, right: 0.9, top: 0.2, bottom: 0.92 }
+    } else {
+      region = sheetUp
+        ? { left: 0.2, right: 0.8, top: 0.13, bottom: 0.41 }
+        : { left: 0.04, right: 0.96, top: 0.2, bottom: 0.84 }
+    }
     // The extent shrinks ~1/distance; a few passes settle the perspective.
     let fit
     for (let i = 0; i < 4; i++) {
       position.copy(projCenter).addScaledVector(dir, d)
-      fit = fitExtent(projectedExtent(projectBox, position, projCenter), region)
+      fit = fitExtent(projectedExtent(box, position, projCenter), region)
       if (i < 3) d *= fit.scale
     }
     offset.set(fit.dx * w, fit.dy * h)
@@ -842,7 +878,7 @@ function closeProjectMode() {
 
 const PROJ_DUR = 1.0
 let projectActive = false
-let projectAnimDir = 0 // 1=entering, -1=exiting
+let projectAnimDir = 0 // 1=entering, -1=exiting, 2=reframing (compact, sheet up/down)
 let projectAnimStart = 0
 let projectAnimDur = PROJ_DUR // of the running move: 0 under reduced motion
 const projCamA = new THREE.Vector3()
@@ -856,6 +892,7 @@ const projOff = new THREE.Vector2()
 const projCenter = new THREE.Vector3()
 const projSize = new THREE.Vector3()
 const projectBox = new THREE.Box3() // Projects building + project buildings
+const extrasBox = new THREE.Box3() // project buildings only
 // Camera direction from the buildings. The five project buildings stand in an
 // east-west row; compact views it from the south-west and higher, so the row
 // runs diagonally and the labels stack instead of overlapping on a narrow screen.

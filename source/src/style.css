@@ -462,6 +462,31 @@ ul { list-style: none; }
   white-space: nowrap;
 }
 
+/* [ replay intro ]: small and grey just above the tagline. Mouse desktops
+   show it only while it has keyboard focus; touch screens and the compact
+   layout always (rules below). Gone while a section or project mode is open. */
+#replay-intro {
+  position: fixed;
+  left: 50%;
+  bottom: calc(3vh + var(--tagline-h, 3em) + 6px + env(safe-area-inset-bottom));
+  bottom: calc(3dvh + var(--tagline-h, 3em) + 6px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: #888;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#replay-intro:hover { color: #fff; }
+#replay-intro:focus-visible { outline: 1px solid #fff; outline-offset: 2px; color: #fff; }
+#replay-intro:not(:focus-visible) { opacity: 0; pointer-events: none; }
+:is(.is-section-open, .is-project-mode) #replay-intro { visibility: hidden; }
+
 /* Touch screens in the desktop layout (landscape tablets): in project mode
    the project names are shown, small, at the bottom as in the compact layout.
    Mouse desktops keep them hidden. The conditions after the first two are the
@@ -484,6 +509,7 @@ ul { list-style: none; }
   #project-bar .project-list:not(:focus-within) { bottom: calc(10% + 22px); }
   #project-bar h2 { bottom: max(18%, calc(10% + 66px)); }
   .project-list button { min-height: 40px; }
+  #replay-intro:not(:focus-visible) { opacity: 1; pointer-events: auto; }
   /* Behind an open project card: out of the way */
   .is-info-open #project-bar .project-list { visibility: hidden; }
 }
@@ -525,8 +551,12 @@ ul { list-style: none; }
 
   .building-label { font-size: 12px; letter-spacing: 2px; -webkit-text-stroke: 2px #000; }
   .building-label--extra { font-size: 13px; }
+  /* A project is open: the buildings are small above the sheet, so only the
+     open one keeps its name (the others stay tappable). */
+  .is-info-open .building-label--extra:not(.is-current) { opacity: 0; }
 
   .project-list button { min-height: 44px; letter-spacing: 1px; }
+  #replay-intro:not(:focus-visible) { opacity: 1; pointer-events: auto; }
   /* [ skip ] sits just above where the tagline will type */
   #skip-intro {
     bottom: calc(3vh + var(--tagline-h, 3em) + env(safe-area-inset-bottom));
@@ -586,7 +616,9 @@ ul { list-style: none; }
   }
   .box-grid li { padding: 14px 12px; font-size: 15px; }
 
-  /* Project mode: heading, project names and [ close ] at the bottom */
+  /* Project mode: only [ close ] at the bottom. The buildings are the menu:
+     the heading stays for screen readers, the project names for the keyboard
+     (shown at the top while focus is inside, like the menu row). */
   #project-bar {
     position: fixed;
     left: 0;
@@ -596,9 +628,9 @@ ul { list-style: none; }
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 32px calc(4vw + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
+    padding: 0 calc(4vw + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom))
       calc(4vw + env(safe-area-inset-left));
-    background: linear-gradient(to bottom, rgba(0, 0, 0, 0), #000 32px);
+    pointer-events: none;
     opacity: 0;
     transition: opacity 0.3s, visibility 0s linear 0.3s;
   }
@@ -606,19 +638,16 @@ ul { list-style: none; }
   /* Covered by the info sheet: hidden once the sheet is in (no ghosting
      through it), back at once when the sheet closes. */
   .is-info-open #project-bar.is-open { visibility: hidden; transition: opacity 0.3s, visibility 0s linear var(--info-fade); }
-  #project-bar h2 { position: static; font-size: 16px; margin-bottom: 4px; }
-  #project-bar .project-list,
-  #project-bar .project-list:not(:focus-within) {
-    position: static;
-    width: auto;
-    height: auto;
-    padding: 0;
-    gap: 0 14px;
-    overflow: visible;
-    clip-path: none;
-    white-space: normal;
+  #project-bar h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-  #project-bar .close-btn { position: static; transform: none; min-height: 44px; margin: 0; }
+  #project-bar .project-list { top: calc(12px + env(safe-area-inset-top)); }
+  #project-bar .close-btn { position: static; transform: none; min-height: 44px; margin: 0; pointer-events: auto; }
 
   /* Project info: bottom sheet over the lower 55%, image in the text flow */
   #info-panel {
@@ -659,17 +688,11 @@ ul { list-style: none; }
   #info-panel .info-figure img { width: 100%; }
 }
 
-/* Short landscape phones: project bar and info sheet in the right half, the
-   buildings framed in the left half (main.js projectPose). */
+/* Short landscape phones: the info sheet takes the right half, the buildings
+   are then framed in the left half (main.js projectPose). */
 @media (orientation: landscape) and (max-height: 499.98px) {
-  #project-bar {
-    top: env(safe-area-inset-top);
-    left: 50%;
-    justify-content: center;
-    padding-top: 8px;
-    padding-left: 32px;
-    background: linear-gradient(to right, rgba(0, 0, 0, 0), #000 32px);
-  }
+  /* Little height: smaller project names so neighbours do not overlap */
+  .building-label--extra { font-size: 10px; letter-spacing: 1px; line-height: 1.15; }
   #info-panel {
     inset: env(safe-area-inset-top) 0 0 50%;
     height: auto;
@@ -698,7 +721,7 @@ ul { list-style: none; }
 }
 /* !important: three.js sets an inline display on its canvas, which can exist
    when the app fails after creating it. */
-:is(.no-js, .no-webgl) :is(canvas, .label-layer, #loading, #skip-intro, #nav, .close-btn) {
+:is(.no-js, .no-webgl) :is(canvas, .label-layer, #loading, #skip-intro, #nav, #replay-intro, .close-btn) {
   display: none !important;
 }
 :is(.no-js, .no-webgl) :is(header, .title-line, #subtitle, .side-panel, .panel-inner, #info-panel,
