@@ -2,7 +2,7 @@
 
 Full-screen 3D geospatial landing page with 320 extruded Dutch building footprints rendered in Three.js on a black background, with an animated (skippable) intro, typewriter subtitle/title overlays, a five-section nav (About, Projects, Topics, Skills, Contact) and a desktop and a compact (phone) layout. All text lives once, in `source/index.html`; JavaScript only animates it.
 
-**Status**: live on GitHub Pages at `https://milojevicdupontnikola.github.io/`, served from the `new-website` branch. Phone-support work was done on the `phone-support` branch.
+**Status**: live on GitHub Pages at `https://milojevic-dupont.com/`, served from the `new-website` branch. Phone-support work was done on the `phone-support` branch.
 
 ## File Structure
 
@@ -13,6 +13,7 @@ milojevicdupontnikola.github.io/
 ├── imgs/                           # Deployed images (webp: profile, EUBUCCO, DBSM, RAF_1922, data_gaps, thesis; og.jpg preview; favicon.svg, favicon-180.png)
 ├── footprints_centered.geojson     # 320 building footprints (EPSG:3035, centered, 2-decimal coords, compact JSON)
 ├── .nojekyll                       # Disables Jekyll on GitHub Pages
+├── CNAME                           # Custom domain for GitHub Pages (milojevic-dupont.com)
 ├── AGENTS.md                       # This file — project context
 ├── google22f79760268f6855.html     # Google Search Console verification (master)
 ├── docs/superpowers/               # Specs and plans for the phone-support work
@@ -61,9 +62,9 @@ cp dist/index.html ../index.html
 
 Only `assets/` and `index.html` at the root are replaced. `footprints_centered.geojson` and `imgs/` at the root are the canonical copies (Vite also copies `public/` into `dist/`; do not copy those over). Images exist in both `imgs/` (deployed) and `source/public/imgs/` (dev/build input); keep them in step. The site updates automatically on GitHub Pages after pushing `new-website`. All asset paths are root-absolute (`/assets/...`, `/imgs/...`), so the site must be served from the domain root. Check a build locally with `python3 -m http.server 4173` in the repo root.
 
-### Absolute URLs (canonical, Open Graph)
+### Custom domain
 
-`source/index.html` `<head>` has `canonical`, `og:url` and `og:image` as `https://milojevicdupontnikola.github.io/...`. When the custom domain arrives, change those three (search the file for `milojevicdupontnikola.github.io`), rebuild and redeploy. `og:image` is `/imgs/og.jpg` (1200x630, screenshot of the finished desktop state; retake it if the look changes). Also add a `CNAME` file then.
+The site is served at `https://milojevic-dupont.com/` (domain registered and DNS hosted at Cloudflare: four A records for `@` to GitHub Pages' `185.199.108-111.153` and a `www` CNAME to `milojevicdupontnikola.github.io`, all "DNS only", never proxied, or GitHub cannot issue the certificate). The repo-root `CNAME` file holds the domain; `milojevicdupontnikola.github.io` redirects to it. `source/index.html` `<head>` has `canonical`, `og:url` and `og:image` as `https://milojevic-dupont.com/...` (three places to change if the domain ever changes). `og:image` is `/imgs/og.jpg` (1200x630, screenshot of the finished desktop state; retake it if the look changes).
 
 ## Quick Dev
 
