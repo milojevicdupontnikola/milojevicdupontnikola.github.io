@@ -1,5 +1,5 @@
-// Compact (phone-class) layout: narrow viewports, short landscape phones,
-// and portrait tablets up to 768px wide.
+// Compact (phone-class) layout: narrow viewports, any portrait viewport,
+// and short landscape phones.
 export function isCompact(width, height) {
-  return width < 768 || height < 500 || (width <= 768 && height > width)
+  return width < 768 || height > width || height < 500
 }
