@@ -189,6 +189,11 @@ moveCameraHome()
 const rootStyle = document.documentElement.style
 let titleTopBottom = 0
 function measureTitles() {
+  // A title that wraps breaks at the dash, which is then dropped (style.css).
+  // Measured without the class, so the answer does not depend on itself.
+  titleTop.classList.remove('is-wrapped')
+  const wraps = titleTop.getBoundingClientRect().height > titleDash.getBoundingClientRect().height * 1.5
+  titleTop.classList.toggle('is-wrapped', wraps)
   rootStyle.setProperty('--tagline-h', Math.ceil(titleBottom.getBoundingClientRect().height) + 'px')
   titleTopBottom = titleTop.getBoundingClientRect().bottom
 }
@@ -283,6 +288,7 @@ function setLabelsVisible(visible) {
 }
 
 const titleTop = document.getElementById('title-top')
+const titleDash = titleTop.querySelector('.title-dash')
 const titleBottom = document.getElementById('title-bottom')
 const subtitleEl = document.getElementById('subtitle')
 const subtitleLines = subtitleEl.querySelectorAll('[data-sub]')

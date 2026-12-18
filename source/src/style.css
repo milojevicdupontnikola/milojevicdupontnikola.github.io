@@ -87,6 +87,8 @@ ul { list-style: none; }
   letter-spacing: 2px;
   min-height: 1.4em;
 }
+/* Title on two lines (main.js sets is-wrapped): the dash becomes the line break */
+#title-top.is-wrapped .title-dash { display: block; height: 0; overflow: hidden; }
 #title-top { top: calc(3vh + env(safe-area-inset-top)); top: calc(3dvh + env(safe-area-inset-top)); }
 #title-bottom { bottom: calc(3vh + env(safe-area-inset-bottom)); bottom: calc(3dvh + env(safe-area-inset-bottom)); }
 

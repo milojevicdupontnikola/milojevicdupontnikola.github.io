@@ -137,7 +137,7 @@ Three subtitle lines type at the top right (right-aligned, 30ms/char; centered i
 2. `...using AI critically to enhance sense-making capabilities...`
 3. `...to target action on socio-environmental challenges.`
 
-Title overlay (fixed, centered, monospace bold): top `Nikola Milojevic-Dupont – Scientific Consulting`, bottom `Geospatial Data + AI  →  Climate + Cities`. All of it is HTML (`.title-line.typed`, `#subtitle [data-sub]`); `typeInto()` types the element's own text, with a blinking █ cursor. The arrow is `<span class="arrow">` in the self-hosted Noto Sans Math subset (see Fonts).
+Title overlay (fixed, centered, monospace bold): top `Nikola Milojevic-Dupont – Scientific Consulting` (the dash is `<span class="title-dash">`; when the title wraps, `measureTitles()` sets `is-wrapped` and CSS turns the dash into the line break, so narrow screens show the two parts on two lines without it), bottom `Geospatial Data + AI  →  Climate + Cities`. All of it is HTML (`.title-line.typed`, `#subtitle [data-sub]`); `typeInto()` types the element's own text, with a blinking █ cursor. The arrow is `<span class="arrow">` in the self-hosted Noto Sans Math subset (see Fonts).
 
 ## Target Buildings
 
