@@ -408,14 +408,17 @@ ul { list-style: none; }
   padding: 12px 20px;
   border: 0;
   background: none;
-  color: #fff;
+  color: #888;
   font: inherit;
   font-size: var(--close-size);
   font-weight: 700;
   letter-spacing: 2px;
   cursor: pointer;
+  transition: color 0.2s;
 }
-#skip-intro:hover { text-shadow: 0 0 12px rgba(255, 255, 255, 0.5); }
+#skip-intro:hover,
+#skip-intro:active,
+#skip-intro:focus-visible { color: #fff; }
 #skip-intro:focus-visible,
 #nav button:focus-visible,
 .project-list button:focus-visible { outline: 1px solid #fff; outline-offset: 4px; }
